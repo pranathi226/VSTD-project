@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+{% block title %}Incident Management{% endblock %}
+{% block page_heading %}Security Incident Management Center{% endblock %}
+
+{% block content %}
+<div class="soc-card mb-4">
+    <div class="soc-card-header flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-3">
+            <span><i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Security Incident Response Center</span>
+            <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-20 rounded-pill px-3 py-1 fs-8" id="incident-count-badge">0 Logged</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <div class="input-group input-group-sm" style="width: 240px;">
+                <span class="input-group-text bg-dark border-secondary border-opacity-25 text-muted px-2.5" style="background-color: #080d19 !important;"><i class="bi bi-search"></i></span>
+                <input type="text" id="incidentSearchInput" class="form-control form-control-sm" placeholder="Filter incidents..." style="border-top-left-radius: 0; border-bottom-left-radius: 0;">
+            </div>
+            <button class="btn btn-sm btn-outline-info" id="refreshIncidentsBtn"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+        </div>
+    </div>
+    <div class="soc-card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th style="width: 44px;"></th>
+                        <th>Incident ID</th>
+                        <th>Incident Title</th>
+                        <th>Severity</th>
+                        <th>Status</th>
+                        <th>Assigned Analyst</th>
+                        <th>Created At</th>
+                        <th style="width: 90px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="incidents-table-body">
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-5">
+                            <div class="d-flex justify-content-center align-items-center gap-2">
+                                <div class="spinner-border spinner-border-sm text-info" role="status"></div>
+                                <span>Loading incident stream...</span>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Incident Modal -->
+<div class="modal fade" id="editIncidentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-light" style="background-color: var(--bg-card) !important; border: 1px solid var(--border-highlight) !important; box-shadow: var(--shadow-elevated);">
+            <div class="modal-header border-secondary border-opacity-25 p-3.5" style="background: rgba(11, 17, 32, 0.6);">
+                <h5 class="modal-title fw-bold text-info" id="modalTitle"><i class="bi bi-pencil-square me-2"></i>Update Incident</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="updateIncidentForm">
+                    <input type="hidden" id="editIncId">
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small fw-medium">Incident Status</label>
+                        <select id="editIncStatus" class="form-select">
+                            <option value="open">Open</option>
+                            <option value="investigating">Investigating</option>
+                            <option value="resolved">Resolved</option>
+                            <option value="closed">Closed</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small fw-medium">Assigned Analyst</label>
+                        <input type="text" id="editIncAssignee" class="form-control" placeholder="e.g. John Doe">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small fw-medium">Analyst Investigation Notes</label>
+                        <textarea id="editIncNotes" class="form-control" rows="3" placeholder="Add investigation findings or timeline..."></textarea>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label text-secondary small fw-medium">Recommended Remediation Action</label>
+                        <textarea id="editIncActions" class="form-control" rows="2" placeholder="Define immediate response steps..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-info w-100 fw-semibold">
+                        <i class="bi bi-save me-1.5"></i> Save Incident Details
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const incidentsBody = document.getElementById('incidents-table-body');
+    const refreshBtn = document.getElementById('refreshIncidentsBtn');
+    const searchInput = document.getElementById('incidentSearchInput');
+    let allIncidents = [];
+    
+    // Modal fields
+    const editModal = new bootstrap.Modal(document.getElementById('editIncidentModal'));
+    const form = document.getElementById('updateIncidentForm');
+    const editId = document.getElementById('editIncId');
+    const editStatus = document.getElementById('editIncStatus');
+    const editAssignee = document.getElementById('editIncAssignee');
+    const editNotes = document.getElementById('editIncNotes');
+    const editActions = document.getElementById('editIncActions');
+
+    async function loadIncidents() {
+        try {
+            incidentsBody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">
+                        <div class="d-flex justify-content-center align-items-center gap-2">
+                            <div class="spinner-border spinner-border-sm text-info" role="status"></div>
+                            <span>Fetching security incidents...</span>
+                        </div>
+                    </td>
+                </tr>
+            `;
+
+            const resp = await fetch('/api/v1/incidents');
+            if (!resp.ok) throw new Error("Backend response error");
+            allIncidents = await resp.json();
+
+            document.getElementById('incident-count-badge').innerText = `${allIncidents.length} Logged`;
+            renderIncidents(allIncidents);
+
+        } catch (e) {
+            console.error("Incident load error", e);
+            showToast("Failed to fetch incidents.", "danger");
+        }
+    }
+
+    function renderIncidents(incidents) {
+        if (incidents.length === 0) {
+            incidentsBody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-5">
+                        <i class="bi bi-shield-check fs-3 d-block mb-2 text-success"></i>
+                        No security incidents recorded. Platform secure.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        incidentsBody.innerHTML = incidents.map(inc => {
+            let sevBadge = '';
+            const sev = inc.severity.toLowerCase();
+            if (sev === 'critical') sevBadge = '<span class="badge bg-danger bg-opacity-15 text-danger border border-danger border-opacity-30 fs-9 py-1 px-2.5">Crit</span>';
+            else if (sev === 'high') sevBadge = '<span class="badge bg-warning bg-opacity-15 text-warning border border-warning border-opacity-30 fs-9 py-1 px-2.5">High</span>';
+            else sevBadge = '<span class="badge bg-info bg-opacity-15 text-info border border-info border-opacity-30 fs-9 py-1 px-2.5">Med</span>';
+
+            let statusBadge = `<span class="badge bg-secondary bg-opacity-20 text-secondary border border-secondary border-opacity-25 fs-9 py-1 px-2.5 text-uppercase fw-semibold">${inc.status}</span>`;
+            const st = inc.status.toLowerCase();
+            if (st === 'open') statusBadge = '<span class="badge bg-danger bg-opacity-15 text-danger border border-danger border-opacity-30 fs-9 py-1 px-2.5">Open</span>';
+            else if (st === 'investigating') statusBadge = '<span class="badge bg-warning bg-opacity-15 text-warning border border-warning border-opacity-30 fs-9 py-1 px-2.5">Investigating</span>';
+            else if (st === 'resolved') statusBadge = '<span class="badge bg-success bg-opacity-15 text-success border border-success border-opacity-30 fs-9 py-1 px-2.5">Resolved</span>';
+
+            const createdDt = new Date(inc.created_at).toLocaleString();
+
+            const assetsList = (inc.affected_assets && inc.affected_assets.length > 0) 
+                ? inc.affected_assets.map(a => `<span class="badge bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-20 fs-9 mono me-1">${a}</span>`).join('')
+                : '<span class="text-muted fs-8">-</span>';
+
+            const techniquesList = (inc.techniques && inc.techniques.length > 0)
+                ? inc.techniques.map(t => `<span class="badge bg-info bg-opacity-15 text-info border border-info border-opacity-30 fs-9 mono me-1">${t}</span>`).join('')
+                : '<span class="text-muted fs-8">-</span>';
+
+            return `
+                <!-- Main Incident Row -->
+                <tr class="incident-row" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#inc-details-${inc.id}">
+                    <td class="text-center"><i class="bi bi-chevron-right text-muted toggle-icon transition-fast"></i></td>
+                    <td class="mono text-muted">INC-${inc.id}</td>
+                    <td><span class="fw-semibold text-light">${inc.title}</span></td>
+                    <td>${sevBadge}</td>
+                    <td>${statusBadge}</td>
+                    <td><span class="text-secondary fs-8">${inc.assigned_to || 'Unassigned'}</span></td>
+                    <td class="text-muted fs-8">${createdDt}</td>
+                    <td>
+                        <button class="btn btn-outline-info py-1 px-2.5 edit-btn" style="font-size: 11.5px;" 
+                            data-id="${inc.id}" 
+                            data-status="${inc.status}" 
+                            data-assignee="${inc.assigned_to || ''}" 
+                            data-notes="${inc.analyst_notes || ''}" 
+                            data-actions="${inc.recommended_actions || ''}">
+                            Update
+                        </button>
+                    </td>
+                </tr>
+                <!-- Expandable Incident Details Row -->
+                <tr class="collapse-row">
+                    <td colspan="8" class="p-0 border-0">
+                        <div class="collapse bg-dark bg-opacity-50" id="inc-details-${inc.id}" style="border-bottom: 1px solid var(--border-subtle); background-color: rgba(7, 11, 20, 0.75) !important;">
+                            <div class="p-4">
+                                <div class="row g-3">
+                                    <div class="col-lg-6 border-end border-secondary border-opacity-25">
+                                        <h6 class="text-info fw-bold mb-2" style="font-size: 13px;"><i class="bi bi-card-text me-1"></i> Incident Overview</h6>
+                                        <p class="text-secondary fs-8 mb-3" style="line-height: 1.6;">${inc.description}</p>
+                                        
+                                        <h6 class="text-info fw-bold mb-2" style="font-size: 13px;"><i class="bi bi-journal-check me-1"></i> Investigation Notes</h6>
+                                        <p class="text-secondary fs-8 mb-3" style="font-style: italic; line-height: 1.6;">
+                                            ${inc.analyst_notes || 'No investigation notes logged yet.'}
+                                        </p>
+                                    </div>
+                                    <div class="col-lg-6">
+                                        <h6 class="text-info fw-bold mb-2 px-3" style="font-size: 13px;"><i class="bi bi-shield-exclamation me-1"></i> Scope & Attack Vectors</h6>
+                                        <div class="row g-2 px-3 fs-8 text-muted mb-3">
+                                            <div class="col-12">Affected Assets: ${assetsList}</div>
+                                            <div class="col-12 mt-1">ATT&CK Vectors: ${techniquesList}</div>
+                                        </div>
+
+                                        <h6 class="text-info fw-bold mb-2 px-3" style="font-size: 13px;"><i class="bi bi-shield-check-fill me-1"></i> Response Plan</h6>
+                                        <div class="alert alert-success bg-success bg-opacity-10 border-success border-opacity-25 text-secondary fs-8 py-2.5 px-3 mx-3 mb-0 rounded-3">
+                                            ${inc.recommended_actions || 'Remediation details are being prepared.'}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        // Toggle icon rotations
+        document.querySelectorAll('.incident-row').forEach(row => {
+            row.addEventListener('click', function(e) {
+                if (e.target.closest('.edit-btn')) return;
+                
+                const icon = this.querySelector('.toggle-icon');
+                if (icon) {
+                    icon.classList.toggle('bi-chevron-right');
+                    icon.classList.toggle('bi-chevron-down');
+                }
+            });
+        });
+
+        // Edit Modal Handler
+        document.querySelectorAll('.edit-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                editId.value = this.getAttribute('data-id');
+                editStatus.value = this.getAttribute('data-status');
+                editAssignee.value = this.getAttribute('data-assignee');
+                editNotes.value = this.getAttribute('data-notes');
+                editActions.value = this.getAttribute('data-actions');
+                
+                document.getElementById('modalTitle').innerText = `Update Incident #INC-${editId.value}`;
+                editModal.show();
+            });
+        });
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function(e) {
+            const query = e.target.value.toLowerCase().trim();
+            const filtered = allIncidents.filter(inc => 
+                (inc.title || '').toLowerCase().includes(query) ||
+                (inc.status || '').toLowerCase().includes(query) ||
+                (inc.assigned_to || '').toLowerCase().includes(query) ||
+                (`inc-${inc.id}`).toLowerCase().includes(query)
+            );
+            renderIncidents(filtered);
+        });
+    }
+
+    // Handle Form Submit (PATCH Incident)
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const incId = editId.value;
+        const payload = {
+            status: editStatus.value,
+            assigned_to: editAssignee.value.trim() || null,
+            analyst_notes: editNotes.value.trim() || null,
+            recommended_actions: editActions.value.trim() || null
+        };
+
+        try {
+            const resp = await fetch(`/api/v1/incidents/${incId}`, {
+                method: 'PATCH',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload)
+            });
+
+            if (resp.ok) {
+                editModal.hide();
+                showToast(`Incident #INC-${incId} updated successfully.`, "success");
+                loadIncidents();
+            } else {
+                const data = await resp.json();
+                showToast(data.detail || "Failed to update incident.", "danger");
+            }
+        } catch(err) {
+            showToast("Network connection error.", "danger");
+        }
+    });
+
+    refreshBtn.addEventListener('click', loadIncidents);
+    loadIncidents();
+});
+</script>
+{% endblock %}
+

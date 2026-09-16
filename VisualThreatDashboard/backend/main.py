@@ -1,39 +1,46 @@
 """
-FastAPI Application Entry Point
+FastAPI Application Entry Point — VSTD Security Operations API v2.0
 """
 
 import os
+import uuid
 from contextlib import asynccontextmanager
 
-from dotenv import load_dotenv
-
-# Load .env before anything else
-load_dotenv(os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"))
-
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from .database import engine, Base, get_db
-from .models import User, ScanResult, APIKey, Tool
-from .schemas import UserRegister, UserLogin, TokenOut, UserOut, ToolOut
+from .config import settings
+from .database import engine, Base, get_db, SessionLocal
+from .models import User, Tool, UserRole
+from .schemas import UserRegister, UserLogin, TokenOut, UserOut, ToolOut, RefreshTokenRequest
 from .auth import (
-    register_user,
-    login_user,
+    register_user_service,
+    login_user_service,
     get_current_user,
+    create_access_token,
     hash_password,
 )
+from .security import SecurityHeadersMiddleware, check_rate_limit, rate_limiter
 
+# Routers
+from .routers.scans import router as scans_router
+from .routers.api_keys import router as api_keys_router
+from .routers.assets import router as assets_router
+from .routers.findings import router as findings_router
+from .routers.incidents import router as incidents_router
+from .routers.events import router as events_router
+from .routers.audit import router as audit_router
 
-# ── Lifespan — create tables on startup ──
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Create all tables (Alembic will handle migrations in production)
+    # Ensure tables exist
     Base.metadata.create_all(bind=engine)
 
-    # Seed default tools if table is empty
-    from .database import SessionLocal
+    # Seed default scanning tools and default admin if missing
     db = SessionLocal()
     try:
         if db.query(Tool).count() == 0:
@@ -42,76 +49,169 @@ async def lifespan(app: FastAPI):
                 Tool(name="zap", description="OWASP ZAP web vulnerability scanner"),
                 Tool(name="virustotal", description="VirusTotal threat intelligence API"),
                 Tool(name="custom", description="Custom Python threat analyzer"),
+                Tool(name="dns", description="DNS security analyzer"),
+                Tool(name="tls", description="TLS/SSL certificate & cipher analyzer"),
+                Tool(name="port", description="TCP port banner scanner"),
+                Tool(name="host", description="Host security & process inspector"),
             ]
             db.add_all(default_tools)
             db.commit()
+
+        # Seed initial admin user if no users exist
+        if db.query(User).count() == 0:
+            admin = User(
+                email="admin@threatdashboard.com",
+                name="Security Administrator",
+                password_hash=hash_password("Admin@1234"),
+                role=UserRole.ADMIN,
+            )
+            db.add(admin)
+            db.commit()
+            print("[SEED] Default admin created: admin@threatdashboard.com / Admin@1234")
+
     finally:
         db.close()
 
-    yield  # app is running
-    # shutdown cleanup (if needed)
+    yield
 
-
-# ── Create app ──
 
 app = FastAPI(
-    title="VSTD — Visual Threat Detection API",
-    version="1.0.0",
-    description="Enterprise threat detection backend with multi-tool scanning",
+    title=settings.APP_NAME,
+    version=settings.APP_VERSION,
+    description="Enterprise Security Operations Center (SOC) & Visual Threat Detection API",
     lifespan=lifespan,
+    docs_url="/docs",
+    redoc_url="/redoc",
 )
 
-# CORS — allow the Flask frontend (port 5000) and dev
+# ── Middleware ──
+
+# Security Headers
+app.add_middleware(SecurityHeadersMiddleware)
+
+# Restricted CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5000", "http://127.0.0.1:5000", "*"],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
 
-# ── Auth Routes (inline since they are small) ──
+@app.middleware("http")
+async def add_request_id_and_audit(request: Request, call_next):
+    request_id = str(uuid.uuid4())
+    request.state.request_id = request_id
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    return response
 
-@app.post("/auth/register", response_model=dict)
-def api_register(data: UserRegister, db: Session = Depends(get_db)):
-    success, message = register_user(data, db)
+
+# ── Global Exception Handler ──
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    req_id = getattr(request.state, "request_id", "unknown")
+    msg = str(exc) if settings.DEBUG else "An internal server error occurred."
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "success": False,
+            "error": {"code": "INTERNAL_SERVER_ERROR", "message": msg},
+            "meta": {"request_id": req_id},
+        },
+    )
+
+
+# ── Auth Endpoints (v1) ──
+
+@app.post("/api/v1/auth/register", status_code=201)
+def api_register(req: Request, data: UserRegister, db: Session = Depends(get_db)):
+    check_rate_limit(req, "auth_reg", max_requests=5, window_seconds=60)
+    success, message, user = register_user_service(data, db)
     if not success:
         raise HTTPException(status_code=400, detail=message)
-    return {"success": True, "message": message}
+    return {"success": True, "message": message, "user_id": user.id if user else None}
 
 
-@app.post("/auth/login", response_model=TokenOut)
-def api_login(data: UserLogin, db: Session = Depends(get_db)):
-    success, message, token_data = login_user(data, db)
+@app.post("/api/v1/auth/login", response_model=TokenOut)
+def api_login(req: Request, data: UserLogin, db: Session = Depends(get_db)):
+    check_rate_limit(req, "auth_login", max_requests=settings.RATE_LIMIT_LOGIN, window_seconds=60)
+    client_ip = req.client.host if req.client else "unknown"
+    success, message, token_data = login_user_service(data, client_ip, db)
     if not success:
         raise HTTPException(status_code=401, detail=message)
     return token_data
 
 
-@app.get("/auth/me", response_model=UserOut)
+@app.get("/api/v1/auth/me", response_model=UserOut)
 def api_me(current_user: User = Depends(get_current_user)):
     return current_user
 
 
-# ── Include routers ──
-
-from .routers.scans import router as scans_router
-from .routers.api_keys import router as api_keys_router
-
-app.include_router(scans_router)
-app.include_router(api_keys_router)
+# Legacy alias for backward compatibility
+@app.post("/auth/register", include_in_schema=False)
+def legacy_register(req: Request, data: UserRegister, db: Session = Depends(get_db)):
+    return api_register(req, data, db)
 
 
-# ── Tools listing (public) ──
+@app.post("/auth/login", include_in_schema=False)
+def legacy_login(req: Request, data: UserLogin, db: Session = Depends(get_db)):
+    return api_login(req, data, db)
 
-@app.get("/tools", response_model=list[ToolOut])
+
+@app.get("/auth/me", include_in_schema=False)
+def legacy_me(current_user: User = Depends(get_current_user)):
+    return current_user
+
+
+# ── Include Versioned API Routers ──
+
+v1_prefix = "/api/v1"
+app.include_router(scans_router, prefix=v1_prefix)
+app.include_router(api_keys_router, prefix=v1_prefix)
+app.include_router(assets_router, prefix=v1_prefix)
+app.include_router(findings_router, prefix=v1_prefix)
+app.include_router(incidents_router, prefix=v1_prefix)
+app.include_router(events_router, prefix=v1_prefix)
+app.include_router(audit_router, prefix=v1_prefix)
+
+# Unversioned route compatibility aliases
+app.include_router(scans_router, include_in_schema=False)
+app.include_router(api_keys_router, include_in_schema=False)
+
+
+# ── Tools Listing ──
+
+@app.get("/api/v1/tools", response_model=list[ToolOut])
 def list_tools(db: Session = Depends(get_db)):
     return db.query(Tool).filter(Tool.is_active == True).all()
 
 
-# ── Health ──
+@app.get("/tools", response_model=list[ToolOut], include_in_schema=False)
+def legacy_tools(db: Session = Depends(get_db)):
+    return list_tools(db)
+
+
+# ── Health & Observability ──
 
 @app.get("/health")
-def health():
-    return {"status": "ok", "service": "VSTD Backend"}
+@app.get("/health/live")
+def health_liveness():
+    return {"status": "ok", "service": settings.APP_NAME, "version": settings.APP_VERSION}
+
+
+@app.get("/health/ready")
+def health_readiness(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+        db_status = "connected"
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Database connection failed: {str(e)}")
+
+    return {
+        "status": "ready",
+        "database": db_status,
+        "environment": settings.ENV,
+    }

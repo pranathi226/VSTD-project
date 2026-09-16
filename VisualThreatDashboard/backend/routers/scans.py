@@ -1,122 +1,149 @@
 """
-Scans router — POST /scan, GET /scans, GET /scans/{id}
+Scans router — POST /scans, GET /scans, GET /scans/{id}, POST /scans/{id}/cancel
 """
 
+from typing import List, Optional
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
-from typing import List
 
 from ..database import get_db
-from ..models import ScanResult, User
-from ..schemas import ScanRequest, ScanResultOut
+from ..models import ScanJob, ScanResult, User
+from ..schemas import ScanRequest, ScanJobOut, ScanResultOut
 from ..auth import get_current_user
-from ..services.scanner import dispatch_scan, sanitize_target
+from ..security.rbac import require_operator, require_viewer
+from ..security.target_validation import sanitize_and_validate_target
+from ..services.scanner import dispatch_scan
 
 router = APIRouter(prefix="/scans", tags=["Scans"])
 
 
-# ── Background task ──
-
-async def _execute_scan(scan_id: int, target: str, tool: str, db_url: str):
-    """Run the scan in the background and update the DB row."""
+async def _execute_scan_job(job_id: int, target: str, tool: str, db_url: str):
+    """Execute scan in background worker task."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
-    engine = create_engine(db_url, pool_pre_ping=True)
-    Session = sessionmaker(bind=engine)
-    db = Session()
+    eng = create_engine(db_url, pool_pre_ping=True)
+    SessionFactory = sessionmaker(bind=eng)
+    db = SessionFactory()
 
     try:
-        scan = db.query(ScanResult).filter(ScanResult.id == scan_id).first()
-        if not scan:
+        job = db.query(ScanJob).filter(ScanJob.id == job_id).first()
+        if not job:
             return
 
-        scan.status = "running"
+        job.status = "running"
+        job.started_at = datetime.now(timezone.utc)
         db.commit()
 
-        result = await dispatch_scan(tool, target)
+        start_t = datetime.now(timezone.utc)
+        result_dict = await dispatch_scan(tool, target)
+        end_t = datetime.now(timezone.utc)
+        duration = (end_t - start_t).total_seconds()
 
-        scan.raw_output = result["raw_output"]
-        scan.parsed_result = result["parsed_result"]
-        scan.threat_score = result["threat_score"]
-        scan.risk_level = result["risk_level"]
-        scan.status = "completed"
+        # Save result
+        scan_res = ScanResult(
+            scan_job_id=job.id,
+            raw_output=result_dict.get("raw_output"),
+            parsed_result=result_dict.get("parsed_result"),
+            threat_score=result_dict.get("threat_score", 0.0),
+            risk_level=result_dict.get("risk_level", "Low"),
+            duration_seconds=duration,
+        )
+        db.add(scan_res)
+
+        job.status = "completed"
+        job.progress = 100.0
+        job.completed_at = end_t
         db.commit()
 
     except Exception as e:
-        scan = db.query(ScanResult).filter(ScanResult.id == scan_id).first()
-        if scan:
-            scan.status = "failed"
-            scan.raw_output = f"Error: {str(e)}"
+        job = db.query(ScanJob).filter(ScanJob.id == job_id).first()
+        if job:
+            job.status = "failed"
+            job.error_message = str(e)
+            job.completed_at = datetime.now(timezone.utc)
             db.commit()
     finally:
         db.close()
 
 
-# ── Endpoints ──
-
-@router.post("/scan", response_model=ScanResultOut, status_code=201)
-async def create_scan(
+@router.post("", response_model=ScanJobOut, status_code=201)
+async def create_scan_job(
     req: ScanRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_operator),
 ):
-    """Start an async scan. Returns immediately with status='pending'."""
-    # Validate target
+    """Start an async scan job (Operator+). Validates target against SSRF."""
     try:
-        target = sanitize_target(req.target)
+        target = sanitize_and_validate_target(req.target, db=db)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    # Create DB record
-    scan = ScanResult(
+    job = ScanJob(
         target=target,
-        selected_tool=req.selected_tool,
+        tool=req.tool,
+        options=req.options or {},
         user_id=current_user.id,
-        status="pending",
+        status="queued",
     )
-    db.add(scan)
+    db.add(job)
     db.commit()
-    db.refresh(scan)
+    db.refresh(job)
 
-    # Dispatch background scan
     from ..database import DATABASE_URL
-    background_tasks.add_task(_execute_scan, scan.id, target, req.selected_tool, DATABASE_URL)
+    background_tasks.add_task(_execute_scan_job, job.id, target, req.tool, DATABASE_URL)
 
-    return scan
+    return job
 
 
-@router.get("", response_model=List[ScanResultOut])
-def list_scans(
+@router.get("", response_model=List[ScanJobOut])
+def list_scan_jobs(
     skip: int = 0,
     limit: int = 50,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_viewer),
 ):
-    """Return scan history for the authenticated user (newest first)."""
+    """List scan history."""
     return (
-        db.query(ScanResult)
-        .filter(ScanResult.user_id == current_user.id)
-        .order_by(ScanResult.created_at.desc())
+        db.query(ScanJob)
+        .filter(ScanJob.user_id == current_user.id)
+        .order_by(ScanJob.created_at.desc())
         .offset(skip)
         .limit(limit)
         .all()
     )
 
 
-@router.get("/{scan_id}", response_model=ScanResultOut)
-def get_scan(
-    scan_id: int,
+@router.get("/{job_id}", response_model=ScanJobOut)
+def get_scan_job(
+    job_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_viewer),
 ):
-    """Get a single scan result by ID."""
-    scan = (
-        db.query(ScanResult)
-        .filter(ScanResult.id == scan_id, ScanResult.user_id == current_user.id)
-        .first()
-    )
-    if not scan:
-        raise HTTPException(status_code=404, detail="Scan not found")
-    return scan
+    """Get scan job status and details."""
+    job = db.query(ScanJob).filter(ScanJob.id == job_id, ScanJob.user_id == current_user.id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Scan job not found")
+    return job
+
+
+@router.post("/{job_id}/cancel", status_code=200)
+def cancel_scan_job(
+    job_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_operator),
+):
+    """Cancel a queued or running scan job."""
+    job = db.query(ScanJob).filter(ScanJob.id == job_id, ScanJob.user_id == current_user.id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Scan job not found")
+
+    if job.status in ["completed", "failed", "cancelled"]:
+        raise HTTPException(status_code=400, detail=f"Cannot cancel scan in status '{job.status}'")
+
+    job.status = "cancelled"
+    job.completed_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"message": "Scan job cancelled successfully"}

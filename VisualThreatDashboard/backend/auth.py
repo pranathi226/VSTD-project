@@ -1,30 +1,42 @@
 """
-JWT authentication — token creation, verification, and FastAPI dependency.
+JWT authentication — token creation, verification, password hashing, and account lockout handling.
 """
 
 import os
-from datetime import datetime, timedelta
-from typing import Optional
+import re
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Optional, Tuple, Dict, Any
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
-from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy.orm import Session
+from werkzeug.security import generate_password_hash, check_password_hash
 
+from .config import settings
 from .database import get_db
-from .models import User
-from .schemas import UserRegister, UserLogin, UserOut, TokenOut
+from .models.user import User, UserRole
 
-# ── Config ──
-JWT_SECRET = os.getenv("JWT_SECRET", "jwt-secret-key-vstd-2025")
-JWT_ALGORITHM = "HS256"
-JWT_EXPIRE_HOURS = 24
-
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
-# ── Helpers ──
+# ── Password Policy Verification ──
+
+def validate_password_strength(password: str) -> Tuple[bool, str]:
+    """Validate password against complexity policies."""
+    if len(password) < settings.PASSWORD_MIN_LENGTH:
+        return False, f"Password must be at least {settings.PASSWORD_MIN_LENGTH} characters long."
+    if settings.PASSWORD_REQUIRE_UPPERCASE and not re.search(r"[A-Z]", password):
+        return False, "Password must contain at least one uppercase letter."
+    if settings.PASSWORD_REQUIRE_LOWERCASE and not re.search(r"[a-z]", password):
+        return False, "Password must contain at least one lowercase letter."
+    if settings.PASSWORD_REQUIRE_DIGIT and not re.search(r"\d", password):
+        return False, "Password must contain at least one number."
+    if settings.PASSWORD_REQUIRE_SPECIAL and not re.search(r"[!@#$%^&*()_+\-=\[\]{};':\"\\|,.<>/?]", password):
+        return False, "Password must contain at least one special character."
+    return True, "Password is valid."
+
 
 def hash_password(password: str) -> str:
     return generate_password_hash(password)
@@ -34,28 +46,51 @@ def verify_password(plain: str, hashed: str) -> bool:
     return check_password_hash(hashed, plain)
 
 
+# ── JWT Tokens ──
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
-    expire = datetime.utcnow() + (expires_delta or timedelta(hours=JWT_EXPIRE_HOURS))
-    to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    now = datetime.now(timezone.utc)
+    expire = now + (expires_delta or timedelta(minutes=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES))
+    to_encode.update({
+        "exp": expire,
+        "iat": now,
+        "jti": str(uuid.uuid4()),
+        "type": "access",
+    })
+    return jwt.encode(to_encode, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
 
 
-# ── Dependencies ──
+def create_refresh_token(data: dict) -> str:
+    to_encode = data.copy()
+    now = datetime.now(timezone.utc)
+    expire = now + timedelta(days=settings.JWT_REFRESH_TOKEN_EXPIRE_DAYS)
+    to_encode.update({
+        "exp": expire,
+        "iat": now,
+        "jti": str(uuid.uuid4()),
+        "type": "refresh",
+    })
+    return jwt.encode(to_encode, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
+# ── Current User Dependency ──
 
 def get_current_user(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    """Decode JWT and return the authenticated User from the DB."""
+    """Decode JWT access token and return active User."""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Invalid or expired token",
+        detail="Invalid or expired authentication credentials.",
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-        user_id: int = payload.get("user_id")
+        payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+        if payload.get("type") != "access":
+            raise credentials_exception
+        user_id: Optional[int] = payload.get("user_id")
         if user_id is None:
             raise credentials_exception
     except JWTError:
@@ -64,47 +99,87 @@ def get_current_user(
     user = db.query(User).filter(User.id == user_id).first()
     if user is None or not user.is_active:
         raise credentials_exception
+
+    # Check account lockout status
+    if user.locked_until and user.locked_until > datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=status.HTTP_423_LOCKED,
+            detail=f"Account locked until {user.locked_until.isoformat()}.",
+        )
+
     return user
 
 
-# ── Auth service functions (used by the router) ──
+# ── Auth Services ──
 
-def register_user(data: UserRegister, db: Session):
-    """Register a new user. Returns (success, message)."""
+def register_user_service(data, db: Session) -> Tuple[bool, str, Optional[User]]:
+    """Register user with password policy check."""
     if data.password != data.confirm_password:
-        return False, "Passwords do not match"
+        return False, "Passwords do not match.", None
+
+    valid, msg = validate_password_strength(data.password)
+    if not valid:
+        return False, msg, None
 
     existing = db.query(User).filter(User.email == data.email).first()
     if existing:
-        return False, "Email already registered"
+        return False, "Email address already registered.", None
+
+    # First registered user becomes Admin, otherwise Analyst/User
+    user_count = db.query(User).count()
+    initial_role = UserRole.ADMIN if user_count == 0 else UserRole.ANALYST
 
     user = User(
         email=data.email,
         name=data.name,
         password_hash=hash_password(data.password),
+        role=initial_role,
     )
     db.add(user)
     db.commit()
     db.refresh(user)
-    return True, "Registration successful"
+    return True, "Registration successful.", user
 
 
-def login_user(data: UserLogin, db: Session):
-    """Authenticate user. Returns (success, message, token_data | None)."""
+def login_user_service(data, client_ip: str, db: Session) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
+    """Authenticate user with lockout throttling."""
     user = db.query(User).filter(User.email == data.email).first()
+    now = datetime.now(timezone.utc)
 
-    if not user or not verify_password(data.password, user.password_hash):
-        return False, "Invalid email or password", None
+    if not user:
+        return False, "Invalid email or password.", None
 
     if not user.is_active:
-        return False, "Account is deactivated", None
+        return False, "Account is deactivated.", None
 
-    user.last_login = datetime.utcnow()
+    # Check lockout
+    if user.locked_until and user.locked_until > now:
+        return False, f"Account locked due to failed attempts. Try again later.", None
+
+    if not verify_password(data.password, user.password_hash):
+        user.failed_login_attempts += 1
+        if user.failed_login_attempts >= settings.ACCOUNT_LOCKOUT_ATTEMPTS:
+            user.locked_until = now + timedelta(minutes=settings.ACCOUNT_LOCKOUT_MINUTES)
+            db.commit()
+            return False, f"Account locked due to multiple failed login attempts.", None
+
+        db.commit()
+        return False, "Invalid email or password.", None
+
+    # Successful login — reset lockouts
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.last_login = now
+    user.last_login_ip = client_ip
     db.commit()
 
-    token = create_access_token({"user_id": user.id, "email": user.email})
+    token_data = {"user_id": user.id, "email": user.email, "role": user.role.value}
+    access_token = create_access_token(token_data)
+    refresh_token = create_refresh_token(token_data)
 
-    return True, "Login successful", TokenOut(
-        access_token=token,
-        user=UserOut.model_validate(user),
-    )
+    return True, "Login successful.", {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+        "user": user,
+    }

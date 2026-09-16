@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs{% endblock %}
+{% block page_heading %}System Audit Trail & Compliance Log{% endblock %}
+
+{% block content %}
+<div class="soc-card mb-4">
+    <div class="soc-card-header flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-3">
+            <span><i class="bi bi-journal-code text-info me-2"></i>Tamper-Resistant Security Audit Log Stream</span>
+            <span class="badge bg-secondary bg-opacity-20 text-secondary border border-secondary border-opacity-25 rounded-pill px-3 py-1 fs-8" id="audit-count-badge">0 Events</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <div class="input-group input-group-sm" style="width: 240px;">
+                <span class="input-group-text bg-dark border-secondary border-opacity-25 text-muted px-2.5" style="background-color: #080d19 !important;"><i class="bi bi-search"></i></span>
+                <input type="text" id="auditSearchInput" class="form-control form-control-sm" placeholder="Filter audit logs..." style="border-top-left-radius: 0; border-bottom-left-radius: 0;">
+            </div>
+            <button class="btn btn-sm btn-outline-info" id="refreshAuditBtn"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+        </div>
+    </div>
+    <div class="soc-card-body p-0" id="auditContainer">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>User Email</th>
+                        <th>Action</th>
+                        <th>Resource</th>
+                        <th>Source IP</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="audit-table-body">
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-5">
+                            <div class="d-flex justify-content-center align-items-center gap-2">
+                                <div class="spinner-border spinner-border-sm text-info" role="status"></div>
+                                <span>Loading system audit logs...</span>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const auditBody = document.getElementById('audit-table-body');
+    const refreshBtn = document.getElementById('refreshAuditBtn');
+    const container = document.getElementById('auditContainer');
+    const searchInput = document.getElementById('auditSearchInput');
+    let allLogs = [];
+
+    async function loadAuditLogs() {
+        try {
+            const resp = await fetch('/api/v1/audit');
+            
+            if (resp.status === 403) {
+                container.innerHTML = `
+                    <div class="text-center py-5 text-danger">
+                        <i class="bi bi-shield-slash fs-2 d-block mb-3"></i>
+                        <h6 class="fw-bold mb-1" style="font-size: 14px;">Unauthorized Access Control</h6>
+                        <p class="text-muted fs-8 mb-0">Viewing tamper-resistant system audit trails requires Administrator credentials.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            if (!resp.ok) throw new Error("Failed to load audit logs");
+            allLogs = await resp.json();
+
+            const countBadge = document.getElementById('audit-count-badge');
+            if (countBadge) countBadge.innerText = `${allLogs.length} Events`;
+            renderLogs(allLogs);
+
+        } catch (e) {
+            console.error("Audit load error", e);
+            auditBody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">Failed to fetch audit log trail: ${e.message}</td></tr>`;
+        }
+    }
+
+    function renderLogs(logs) {
+        if (logs.length === 0) {
+            auditBody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox fs-3 d-block mb-2 text-secondary"></i>
+                        No audit events logged in repository.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        auditBody.innerHTML = logs.map(l => {
+            const statusBadge = l.success 
+                ? '<span class="badge bg-success bg-opacity-15 text-success border border-success border-opacity-30 fs-9 py-1 px-2.5">SUCCESS</span>' 
+                : '<span class="badge bg-danger bg-opacity-15 text-danger border border-danger border-opacity-30 fs-9 py-1 px-2.5">FAILED</span>';
+
+            const ts = new Date(l.timestamp).toLocaleString();
+            const email = l.user_email || 'System';
+            const resourceText = l.resource_id ? `${l.resource} (${l.resource_id})` : (l.resource || '-');
+
+            return `
+                <tr>
+                    <td class="text-muted fs-8">${ts}</td>
+                    <td><span class="fw-semibold text-light">${email}</span></td>
+                    <td><span class="badge bg-info bg-opacity-15 text-info border border-info border-opacity-30 fs-9 mono">${l.action}</span></td>
+                    <td><span class="text-secondary fs-8">${resourceText}</span></td>
+                    <td class="mono text-muted fs-8">${l.source_ip || '-'}</td>
+                    <td>${statusBadge}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function(e) {
+            const query = e.target.value.toLowerCase().trim();
+            const filtered = allLogs.filter(l => 
+                (l.user_email || '').toLowerCase().includes(query) ||
+                (l.action || '').toLowerCase().includes(query) ||
+                (l.resource || '').toLowerCase().includes(query) ||
+                (l.source_ip || '').toLowerCase().includes(query)
+            );
+            renderLogs(filtered);
+        });
+    }
+
+    refreshBtn.addEventListener('click', loadAuditLogs);
+    loadAuditLogs();
+});
+</script>
+{% endblock %}
+

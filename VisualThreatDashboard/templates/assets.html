@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Asset Inventory{% endblock %}
+{% block page_heading %}Authorized Network Asset Inventory{% endblock %}
+
+{% block content %}
+<div class="soc-card mb-4">
+    <div class="soc-card-header flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-3">
+            <span><i class="bi bi-cpu-fill text-info me-2"></i>Discovered Assets & Active Host Services</span>
+            <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-20 rounded-pill px-3 py-1 fs-8" id="asset-count-badge">0 Monitored</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <div class="input-group input-group-sm" style="width: 240px;">
+                <span class="input-group-text bg-dark border-secondary border-opacity-25 text-muted px-2.5" style="background-color: #080d19 !important;"><i class="bi bi-search"></i></span>
+                <input type="text" id="assetSearchInput" class="form-control form-control-sm" placeholder="Filter by IP, Host, OS..." style="border-top-left-radius: 0; border-bottom-left-radius: 0;">
+            </div>
+            <button class="btn btn-sm btn-outline-info" id="refreshAssetsBtn"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+        </div>
+    </div>
+    <div class="soc-card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th style="width: 44px;"></th>
+                        <th>IP Address</th>
+                        <th>Hostname</th>
+                        <th>OS / Vendor</th>
+                        <th>Risk Score</th>
+                        <th>Criticality</th>
+                        <th>Last Discovered</th>
+                    </tr>
+                </thead>
+                <tbody id="assets-table-body">
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-5">
+                            <div class="d-flex justify-content-center align-items-center gap-2">
+                                <div class="spinner-border spinner-border-sm text-info" role="status"></div>
+                                <span>Loading inventoried assets...</span>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const assetsBody = document.getElementById('assets-table-body');
+    const refreshBtn = document.getElementById('refreshAssetsBtn');
+    const searchInput = document.getElementById('assetSearchInput');
+    let allAssets = [];
+
+    async function loadAssets() {
+        try {
+            assetsBody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">
+                        <div class="d-flex justify-content-center align-items-center gap-2">
+                            <div class="spinner-border spinner-border-sm text-info" role="status"></div>
+                            <span>Fetching asset inventory...</span>
+                        </div>
+                    </td>
+                </tr>
+            `;
+
+            const resp = await fetch('/api/v1/assets');
+            if (!resp.ok) throw new Error("Backend response error");
+            allAssets = await resp.json();
+
+            document.getElementById('asset-count-badge').innerText = `${allAssets.length} Monitored`;
+            renderAssets(allAssets);
+
+        } catch (e) {
+            console.error("Asset load error", e);
+            showToast("Failed to fetch asset inventory.", "danger");
+        }
+    }
+
+    function renderAssets(assets) {
+        if (assets.length === 0) {
+            assetsBody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox fs-3 d-block mb-2 text-secondary"></i>
+                        No assets discovered yet. Run a network scan to inventory active targets.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        assetsBody.innerHTML = assets.map(a => {
+            let criticalityClass = 'bg-secondary bg-opacity-20 text-secondary border border-secondary border-opacity-30';
+            const crit = (a.criticality || '').toLowerCase();
+            if (crit === 'high') criticalityClass = 'bg-danger bg-opacity-15 text-danger border border-danger border-opacity-30';
+            else if (crit === 'medium') criticalityClass = 'bg-warning bg-opacity-15 text-warning border border-warning border-opacity-30';
+            else if (crit === 'low') criticalityClass = 'bg-success bg-opacity-15 text-success border border-success border-opacity-30';
+
+            let riskBadge = '';
+            const rs = a.risk_score || 0;
+            if (rs >= 70) riskBadge = `<span class="badge-severity badge-critical">${rs.toFixed(0)}</span>`;
+            else if (rs >= 40) riskBadge = `<span class="badge-severity badge-high">${rs.toFixed(0)}</span>`;
+            else if (rs >= 20) riskBadge = `<span class="badge-severity badge-medium">${rs.toFixed(0)}</span>`;
+            else riskBadge = `<span class="badge-severity badge-low">${rs.toFixed(0)}</span>`;
+
+            const osVal = a.operating_system || a.vendor || 'Unknown OS';
+            const hostVal = a.hostname || 'No Hostname';
+            
+            // Services detail block
+            let servicesRows = `<tr><td colspan="4" class="text-muted text-center py-2">No active services detected on common ports.</td></tr>`;
+            if (a.services && a.services.length > 0) {
+                servicesRows = a.services.map(s => `
+                    <tr>
+                        <td><span class="mono fw-bold text-light">${s.port}/${s.protocol.toUpperCase()}</span></td>
+                        <td><span class="badge bg-secondary bg-opacity-20 text-secondary border border-secondary border-opacity-25 fs-9">${s.state.toUpperCase()}</span></td>
+                        <td class="text-secondary">${s.service_name || 'unknown'}</td>
+                        <td class="mono text-muted" style="font-size: 11.5px;">${s.banner || '-'}</td>
+                    </tr>
+                `).join('');
+            }
+
+            const lastSeenDt = new Date(a.last_seen).toLocaleString();
+
+            return `
+                <!-- Main Asset Row -->
+                <tr class="asset-row" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#asset-details-${a.id}">
+                    <td class="text-center"><i class="bi bi-chevron-right text-muted toggle-icon transition-fast"></i></td>
+                    <td><span class="mono fw-bold text-info">${a.ip_address}</span></td>
+                    <td><span class="text-light fw-medium">${hostVal}</span></td>
+                    <td><span class="text-secondary">${osVal}</span></td>
+                    <td>${riskBadge}</td>
+                    <td><span class="badge ${criticalityClass} fs-9 py-1 px-2.5 text-uppercase fw-semibold">${a.criticality}</span></td>
+                    <td class="text-muted fs-8">${lastSeenDt}</td>
+                </tr>
+                <!-- Expandable Details Row -->
+                <tr class="collapse-row">
+                    <td colspan="7" class="p-0 border-0">
+                        <div class="collapse bg-dark bg-opacity-50" id="asset-details-${a.id}" style="border-bottom: 1px solid var(--border-subtle); background-color: rgba(7, 11, 20, 0.75) !important;">
+                            <div class="p-4">
+                                <div class="row g-3">
+                                    <div class="col-lg-4 border-end border-secondary border-opacity-25">
+                                        <h6 class="text-info fw-bold mb-3" style="font-size: 13px;"><i class="bi bi-info-circle me-1"></i> System Metadata</h6>
+                                        <table class="table table-sm table-borderless text-muted mb-0 fs-8">
+                                            <tr><td class="py-1">MAC Address:</td><td class="py-1 text-light mono">${a.mac_address || 'Unavailable'}</td></tr>
+                                            <tr><td class="py-1">Vendor:</td><td class="py-1 text-light">${a.vendor || 'Unknown'}</td></tr>
+                                            <tr><td class="py-1">First Discovered:</td><td class="py-1 text-light">${new Date(a.first_seen).toLocaleString()}</td></tr>
+                                            <tr><td class="py-1">Host Status:</td><td class="py-1 text-success fw-semibold"><span class="badge bg-success bg-opacity-15 text-success border border-success border-opacity-30 px-2 py-0.5">ONLINE</span></td></tr>
+                                        </table>
+                                    </div>
+                                    <div class="col-lg-8">
+                                        <h6 class="text-info fw-bold mb-3 px-3" style="font-size: 13px;"><i class="bi bi-shield-slash me-1"></i> Active Listening Services & Banners</h6>
+                                        <div class="px-3">
+                                            <table class="table table-dark table-sm mb-0">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Port</th>
+                                                        <th>State</th>
+                                                        <th>Service</th>
+                                                        <th>Banner Output</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    ${servicesRows}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        // Add toggle icon rotation listeners
+        document.querySelectorAll('.asset-row').forEach(row => {
+            row.addEventListener('click', function() {
+                const icon = this.querySelector('.toggle-icon');
+                if (icon) {
+                    icon.classList.toggle('bi-chevron-right');
+                    icon.classList.toggle('bi-chevron-down');
+                }
+            });
+        });
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function(e) {
+            const query = e.target.value.toLowerCase().trim();
+            const filtered = allAssets.filter(a => 
+                (a.ip_address || '').toLowerCase().includes(query) ||
+                (a.hostname || '').toLowerCase().includes(query) ||
+                (a.operating_system || '').toLowerCase().includes(query) ||
+                (a.vendor || '').toLowerCase().includes(query)
+            );
+            renderAssets(filtered);
+        });
+    }
+
+    refreshBtn.addEventListener('click', loadAssets);
+    loadAssets();
+});
+</script>
+{% endblock %}
+

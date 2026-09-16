@@ -1,21 +1,23 @@
 """
-Database configuration — SQLAlchemy engine + session factory.
+Database configuration — SQLAlchemy engine, session factory, and base model.
+
 Supports PostgreSQL (production) with automatic SQLite fallback (development).
+Uses modern DeclarativeBase and connection pooling.
 """
 
 import os
-from sqlalchemy import create_engine, text
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
-from dotenv import load_dotenv
+from typing import Generator
 
-# Load .env from project root
-load_dotenv(os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"))
+from sqlalchemy import create_engine, text, event
+from sqlalchemy.orm import DeclarativeBase, sessionmaker, Session
+from sqlalchemy.pool import StaticPool
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://postgres:password@localhost:5432/vstd_db",
-)
+from .config import settings
+
+
+class Base(DeclarativeBase):
+    """Base class for all ORM models."""
+    pass
 
 
 def _try_postgres(url: str) -> bool:
@@ -30,23 +32,51 @@ def _try_postgres(url: str) -> bool:
         return False
 
 
-# Try PostgreSQL first; fall back to SQLite for local dev
+# ── Resolve database URL ──
+
+DATABASE_URL = settings.DATABASE_URL
+
 if DATABASE_URL.startswith("postgresql") and not _try_postgres(DATABASE_URL):
-    _base_dir = os.path.dirname(os.path.dirname(__file__))
-    _sqlite_path = os.path.join(_base_dir, "instance", "vstd.db")
-    os.makedirs(os.path.dirname(_sqlite_path), exist_ok=True)
+    _sqlite_path = settings.INSTANCE_DIR / "vstd.db"
+    settings.INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
     DATABASE_URL = f"sqlite:///{_sqlite_path}"
     print(f"[DB] PostgreSQL unavailable — using SQLite: {_sqlite_path}")
 
-# SQLite needs connect_args for thread safety
-_connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+# ── Engine configuration ──
 
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args=_connect_args)
+_is_sqlite = DATABASE_URL.startswith("sqlite")
+
+_engine_kwargs: dict = {"pool_pre_ping": True}
+
+if _is_sqlite:
+    _engine_kwargs["connect_args"] = {"check_same_thread": False}
+    # Use StaticPool for SQLite to avoid threading issues
+    _engine_kwargs["poolclass"] = StaticPool
+else:
+    # PostgreSQL connection pooling
+    _engine_kwargs["pool_size"] = int(os.getenv("DB_POOL_SIZE", "10"))
+    _engine_kwargs["max_overflow"] = int(os.getenv("DB_MAX_OVERFLOW", "20"))
+    _engine_kwargs["pool_recycle"] = 3600
+
+engine = create_engine(DATABASE_URL, **_engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
 
 
-def get_db():
+# ── SQLite pragmas for safety ──
+
+if _is_sqlite:
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA busy_timeout=5000")
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+
+# ── FastAPI dependency ──
+
+def get_db() -> Generator[Session, None, None]:
     """FastAPI dependency that yields a DB session and ensures cleanup."""
     db = SessionLocal()
     try:

@@ -1,180 +1,226 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Login - Visual Threat Dashboard</title>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - VSTD Defensive SOC Platform</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
-      body {
-        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-        margin: 0;
-        padding: 0;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        min-height: 100vh;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-      }
-      .container {
-        background: white;
-        border-radius: 15px;
-        padding: 40px;
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-        width: 100%;
-        max-width: 400px;
-      }
-      h1 {
-        color: #4a5568;
-        text-align: center;
-        margin-bottom: 30px;
-      }
-      .form-group {
-        margin-bottom: 20px;
-      }
-      label {
-        display: block;
-        margin-bottom: 5px;
-        color: #4a5568;
-        font-weight: 500;
-      }
-      input {
-        width: 100%;
-        padding: 12px;
-        border: 1px solid #cbd5e0;
-        border-radius: 8px;
-        font-size: 16px;
-        box-sizing: border-box;
-      }
-      input:focus {
-        outline: none;
-        border-color: #4299e1;
-        box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.1);
-      }
-      .btn {
-        width: 100%;
-        background: #48bb78;
-        color: white;
-        border: none;
-        padding: 15px;
-        border-radius: 8px;
-        font-size: 16px;
-        cursor: pointer;
-        transition: background 0.3s;
-        margin-top: 10px;
-      }
-      .btn:hover {
-        background: #38a169;
-      }
-      .register-link {
-        text-align: center;
-        margin-top: 20px;
-        color: #4a5568;
-      }
-      .register-link a {
-        color: #4299e1;
-        text-decoration: none;
-      }
-      .error {
-        color: #e53e3e;
-        background: #fed7d7;
-        padding: 10px;
-        border-radius: 5px;
-        margin-bottom: 20px;
-        display: none;
-      }
-      .success {
-        color: #38a169;
-        background: #c6f6d5;
-        padding: 10px;
-        border-radius: 5px;
-        margin-bottom: 20px;
-        display: none;
-      }
+        :root {
+            --bg-base: #030712;
+            --bg-card: rgba(15, 23, 42, 0.85);
+            --border-subtle: rgba(56, 189, 248, 0.15);
+            --border-highlight: rgba(56, 189, 248, 0.35);
+            --accent-cyan: #06b6d4;
+            --accent-blue: #0ea5e9;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #64748b;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Ambient Cyber Matrix Background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: 
+                radial-gradient(circle at 50% 30%, rgba(6, 182, 212, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(14, 165, 233, 0.05) 0%, transparent 45%);
+            pointer-events: none;
+        }
+
+        .login-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 20px;
+            padding: 44px 40px;
+            width: 100%;
+            max-width: 440px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 30px rgba(6, 182, 212, 0.1);
+            position: relative;
+            z-index: 2;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .login-card:hover {
+            border-color: var(--border-highlight);
+        }
+
+        .brand-header {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            color: #ffffff;
+            font-size: 26px;
+            letter-spacing: 0.5px;
+        }
+
+        .form-control {
+            background-color: #070c18 !important;
+            border: 1px solid var(--border-subtle) !important;
+            color: var(--text-primary) !important;
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 13.5px;
+            transition: all 0.2s ease;
+        }
+
+        .form-control:focus {
+            border-color: var(--accent-cyan) !important;
+            box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15) !important;
+        }
+
+        .form-control::placeholder {
+            color: var(--text-muted);
+        }
+
+        .btn-info {
+            background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-blue) 100%);
+            border: none;
+            color: #fff !important;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 12px 16px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(6, 182, 212, 0.3);
+            transition: all 0.2s ease;
+        }
+
+        .btn-info:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 25px rgba(6, 182, 212, 0.45);
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+        }
     </style>
-  </head>
-  <body>
-    <div class="container">
-      <h1>Welcome Back</h1>
-
-      <div id="message" class="error"></div>
-
-      <form id="loginForm">
-        <div class="form-group">
-          <label for="email">Email Address</label>
-          <input type="email" id="email" name="email" required />
+</head>
+<body>
+    <div class="login-card">
+        <div class="text-center mb-4">
+            <div class="d-inline-flex align-items-center justify-content-center p-3 rounded-circle mb-2" style="background: rgba(6, 182, 212, 0.1); border: 1px solid rgba(6, 182, 212, 0.25);">
+                <i class="bi bi-shield-lock-fill text-info" style="font-size: 36px;"></i>
+            </div>
+            <h4 class="mt-2 brand-header">VSTD Platform</h4>
+            <p class="text-muted small">Security Operations Center Portal</p>
         </div>
 
-        <div class="form-group">
-          <label for="password">Password</label>
-          <input type="password" id="password" name="password" required />
+        <div id="alertBox" class="alert alert-danger d-none fs-8 py-2.5 px-3 border-danger border-opacity-30 rounded-3 mb-4" style="background: rgba(239, 68, 68, 0.08); color: #f87171;"></div>
+
+        <form id="loginForm">
+            <div class="mb-3">
+                <label class="form-label text-secondary small fw-medium">Analyst Email</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-dark border-secondary border-opacity-25 text-muted px-3" style="border-top-left-radius: 10px; border-bottom-left-radius: 10px; background-color: #070c18 !important;"><i class="bi bi-envelope"></i></span>
+                    <input type="email" id="email" class="form-control" style="border-top-left-radius: 0; border-bottom-left-radius: 0;" placeholder="e.g. admin@threatdashboard.com" required>
+                </div>
+            </div>
+            <div class="mb-4">
+                <div class="d-flex justify-content-between">
+                    <label class="form-label text-secondary small fw-medium">Secret Password</label>
+                </div>
+                <div class="input-group">
+                    <span class="input-group-text bg-dark border-secondary border-opacity-25 text-muted px-3" style="border-top-left-radius: 10px; border-bottom-left-radius: 10px; background-color: #070c18 !important;"><i class="bi bi-key"></i></span>
+                    <input type="password" id="password" class="form-control" style="border-radius: 0;" placeholder="••••••••" required>
+                    <button class="btn btn-outline-secondary border-secondary border-opacity-25 text-muted px-3" type="button" id="togglePasswordBtn" style="border-top-right-radius: 10px; border-bottom-right-radius: 10px; background-color: #070c18;">
+                        <i class="bi bi-eye" id="togglePasswordIcon"></i>
+                    </button>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-info w-100 mb-3" id="signInBtn">
+                <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Portal
+            </button>
+        </form>
+
+        <div class="alert alert-info bg-opacity-10 border-info border-opacity-20 text-muted fs-9 p-3 mb-4 rounded-3" style="background: rgba(6, 182, 212, 0.05);">
+            <div class="d-flex align-items-center justify-content-between mb-1">
+                <span class="text-info fw-semibold"><i class="bi bi-info-circle me-1"></i> Default Account:</span>
+                <button type="button" class="btn btn-link p-0 text-info text-decoration-none fs-9" onclick="fillDemoCredentials()">
+                    <i class="bi bi-lightning-charge-fill"></i> Auto-fill
+                </button>
+            </div>
+            <span class="text-secondary">Email:</span> <span class="mono text-light">admin@threatdashboard.com</span><br>
+            <span class="text-secondary">Password:</span> <span class="mono text-light">Admin@1234</span>
         </div>
 
-        <button type="submit" class="btn">Login</button>
-      </form>
-
-      <div class="register-link">
-        Don't have an account? <a href="/register">Register here</a>
-      </div>
+        <div class="text-center text-muted fs-8">
+            Unauthorized access restricted. <a href="/register" class="text-info text-decoration-none fw-medium">Register analyst key</a>
+        </div>
     </div>
 
     <script>
-      document
-        .getElementById("loginForm")
-        .addEventListener("submit", function (e) {
-          e.preventDefault();
+        // Password toggle logic
+        const toggleBtn = document.getElementById('togglePasswordBtn');
+        const passInput = document.getElementById('password');
+        const passIcon = document.getElementById('togglePasswordIcon');
 
-          const messageDiv = document.getElementById("message");
-          messageDiv.innerHTML = "";
-          messageDiv.className = "error";
-          messageDiv.style.display = "none";
-
-          const email = document.getElementById("email").value;
-          const password = document.getElementById("password").value;
-
-          // Show loading
-          const submitBtn = document.querySelector(".btn");
-          const originalText = submitBtn.innerHTML;
-          submitBtn.innerHTML = "Logging in...";
-          submitBtn.disabled = true;
-
-          // Send login request
-          fetch("/login", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ email, password }),
-          })
-            .then((response) => response.json())
-            .then((data) => {
-              console.log("Login response:", data);
-
-              if (data.success) {
-                messageDiv.innerHTML = "✅ Login successful! Redirecting...";
-                messageDiv.className = "success";
-                messageDiv.style.display = "block";
-
-                // Redirect to dashboard
-                setTimeout(() => {
-                  window.location.href = data.redirect || "/dashboard";
-                }, 1000);
-              } else {
-                messageDiv.innerHTML = "❌ " + data.message;
-                messageDiv.className = "error";
-                messageDiv.style.display = "block";
-                submitBtn.innerHTML = originalText;
-                submitBtn.disabled = false;
-              }
-            })
-            .catch((error) => {
-              console.error("Login error:", error);
-              messageDiv.innerHTML = "❌ Login failed. Please try again.";
-              messageDiv.className = "error";
-              messageDiv.style.display = "block";
-              submitBtn.innerHTML = originalText;
-              submitBtn.disabled = false;
+        if (toggleBtn && passInput) {
+            toggleBtn.addEventListener('click', () => {
+                const type = passInput.getAttribute('type') === 'password' ? 'text' : 'password';
+                passInput.setAttribute('type', type);
+                passIcon.className = type === 'password' ? 'bi bi-eye' : 'bi bi-eye-slash';
             });
+        }
+
+        // Auto fill demo helper
+        function fillDemoCredentials() {
+            document.getElementById('email').value = 'admin@threatdashboard.com';
+            document.getElementById('password').value = 'Admin@1234';
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const alertBox = document.getElementById('alertBox');
+            const btn = document.getElementById('signInBtn');
+            alertBox.classList.add('d-none');
+            
+            btn.disabled = true;
+            btn.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Authenticating...`;
+
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            try {
+                const resp = await fetch('/login', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({email, password})
+                });
+                const data = await resp.json();
+
+                if (data.success) {
+                    window.location.href = data.redirect || '/dashboard';
+                } else {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Portal`;
+                    alertBox.innerText = data.message || 'Authentication credentials rejected';
+                    alertBox.classList.remove('d-none');
+                }
+            } catch(err) {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Portal`;
+                alertBox.innerText = 'Network connection failed. Verify host routing.';
+                alertBox.classList.remove('d-none');
+            }
         });
     </script>
-  </body>
+</body>
 </html>
+
