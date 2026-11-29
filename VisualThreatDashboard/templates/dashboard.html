@@ -1,899 +1,573 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Enterprise Threat Dashboard</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
-    <style>
-        :root {
-            --navy-dark: #0a1931;
-            --navy-medium: #1a3c6e;
-            --navy-light: #2a5caa;
-            --cyber-blue: #00b4d8;
-            --alert-red: #e63946;
-            --warning-orange: #f77f00;
-            --safe-green: #2a9d8f;
-            --text-light: #f8f9fa;
-            --text-muted: #adb5bd;
-        }
-        
-        body {
-            background-color: var(--navy-dark);
-            color: var(--text-light);
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-            margin: 0;
-            padding: 0;
-            min-height: 100vh;
-        }
-        
-        .sidebar {
-            background: linear-gradient(180deg, var(--navy-dark) 0%, var(--navy-medium) 100%);
-            width: 260px;
-            position: fixed;
-            height: 100vh;
-            border-right: 1px solid rgba(255,255,255,0.1);
-            z-index: 1000;
-        }
-        
-        .main-content {
-            margin-left: 260px;
-            padding: 20px;
-            min-height: 100vh;
-        }
-        
-        .navbar-top {
-            background: rgba(26, 60, 110, 0.9);
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-            padding: 15px 30px;
-            position: sticky;
-            top: 0;
-            z-index: 999;
-        }
-        
-        .logo {
-            color: var(--cyber-blue);
-            font-size: 24px;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        
-        .logo i {
-            font-size: 28px;
-        }
-        
-        .nav-item {
-            margin: 8px 0;
-        }
-        
-        .nav-link {
-            color: var(--text-muted);
-            padding: 12px 20px;
-            border-radius: 8px;
-            transition: all 0.3s;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-        
-        .nav-link:hover, .nav-link.active {
-            background: rgba(42, 92, 170, 0.3);
-            color: var(--text-light);
-            border-left: 4px solid var(--cyber-blue);
-        }
-        
-        .nav-link i {
-            width: 20px;
-            text-align: center;
-        }
-        
-        .card {
-            background: rgba(26, 60, 110, 0.7);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 12px;
-            margin-bottom: 20px;
-            transition: transform 0.3s;
-        }
-        
-        .card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-        }
-        
-        .card-header {
-            background: rgba(42, 92, 170, 0.5);
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-            padding: 15px 20px;
-            font-weight: 600;
-        }
-        
-        .stat-card {
-            text-align: center;
-            padding: 25px 15px;
-        }
-        
-        .stat-value {
-            font-size: 36px;
-            font-weight: 700;
-            margin: 10px 0;
-        }
-        
-        .stat-critical { color: var(--alert-red); }
-        .stat-high { color: var(--warning-orange); }
-        .stat-medium { color: #ffd166; }
-        .stat-low { color: var(--safe-green); }
-        .stat-total { color: var(--cyber-blue); }
-        
-        .btn-action {
-            background: linear-gradient(135deg, var(--cyber-blue), #0077b6);
-            color: white;
-            border: none;
-            padding: 10px 24px;
-            border-radius: 8px;
-            font-weight: 600;
-            transition: all 0.3s;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-        
-        .btn-action:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(0, 180, 216, 0.4);
-            color: white;
-        }
-        
-        .btn-danger {
-            background: linear-gradient(135deg, var(--alert-red), #d00000);
-        }
-        
-        .btn-warning {
-            background: linear-gradient(135deg, var(--warning-orange), #e85d04);
-        }
-        
-        .btn-success {
-            background: linear-gradient(135deg, var(--safe-green), #1d7874);
-        }
-        
-        .threat-item {
-            padding: 15px;
-            margin: 10px 0;
-            background: rgba(255,255,255,0.05);
-            border-radius: 8px;
-            border-left: 4px solid;
-            transition: all 0.3s;
-        }
-        
-        .threat-item:hover {
-            background: rgba(255,255,255,0.1);
-            transform: translateX(5px);
-        }
-        
-        .threat-critical { border-left-color: var(--alert-red); }
-        .threat-high { border-left-color: var(--warning-orange); }
-        .threat-medium { border-left-color: #ffd166; }
-        .threat-low { border-left-color: var(--safe-green); }
-        
-        .alert-popup {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            width: 350px;
-            background: linear-gradient(135deg, rgba(230, 57, 70, 0.9), rgba(208, 0, 0, 0.9));
-            backdrop-filter: blur(10px);
-            border-radius: 10px;
-            padding: 20px;
-            color: white;
-            z-index: 9999;
-            animation: slideIn 0.5s ease;
-            box-shadow: 0 10px 30px rgba(230, 57, 70, 0.3);
-            border: 1px solid rgba(255,255,255,0.2);
-        }
-        
-        @keyframes slideIn {
-            from { transform: translateX(100%); opacity: 0; }
-            to { transform: translateX(0); opacity: 1; }
-        }
-        
-        .alert-popup.warning {
-            background: linear-gradient(135deg, rgba(247, 127, 0, 0.9), rgba(232, 93, 4, 0.9));
-        }
-        
-        .monitoring-indicator {
-            display: inline-block;
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            margin-right: 8px;
-            animation: pulse 2s infinite;
-        }
-        
-        .monitoring-active { background: var(--safe-green); }
-        .monitoring-inactive { background: var(--text-muted); }
-        
-        @keyframes pulse {
-            0% { opacity: 1; }
-            50% { opacity: 0.5; }
-            100% { opacity: 1; }
-        }
-        
-        .heatmap {
-            width: 100%;
-            height: 300px;
-            background: linear-gradient(45deg, var(--navy-medium), var(--navy-dark));
-            border-radius: 10px;
-            overflow: hidden;
-        }
-        
-        .ip-badge {
-            background: rgba(42, 92, 170, 0.5);
-            padding: 4px 10px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-family: 'Courier New', monospace;
-        }
-    </style>
-</head>
-<body>
-    <!-- Sidebar -->
-    <div class="sidebar">
-        <div class="p-4">
-            <div class="logo">
-                <i class="bi bi-shield-lock"></i>
-                <span>ThreatShield</span>
+{% extends "base.html" %}
+{% block title %}SOC Dashboard{% endblock %}
+{% block page_crumb %}Security Operations{% endblock %}
+{% block page_heading %}Security Operations Center{% endblock %}
+
+{% block page_hero %}{% endblock %}
+
+{% block content %}
+<!-- ── Hero: editorial copy + 3D monitored network ── -->
+<section class="hero-split reveal">
+    <div class="hero-copy">
+        <span class="eyebrow">Live defensive posture</span>
+        <h1 class="display-1">Watch every asset.<br>Learn every attacker.</h1>
+        <p class="lead">
+            A single console for discovery, ATT&amp;CK-mapped detection and adaptive
+            attacker memory. Repeat offenders are recognised and escalated automatically.
+        </p>
+
+        <div class="page-hero-meta">
+            <div class="m-item">
+                <span class="m-key">Monitored assets</span>
+                <span class="m-val" id="hero-assets">—</span>
             </div>
-            <div class="mt-5">
-                <div class="nav flex-column">
-                    <div class="nav-item">
-                        <a class="nav-link active" href="/dashboard">
-                            <i class="bi bi-speedometer2"></i>
-                            Dashboard
-                        </a>
-                    </div>
-                    <div class="nav-item">
-                        <a class="nav-link" href="/scan">
-                            <i class="bi bi-cloud-upload"></i>
-                            File Scan
-                        </a>
-                    </div>
-                    <div class="nav-item">
-                        <a class="nav-link" href="/global-threats">
-                            <i class="bi bi-globe"></i>
-                            Global Threats
-                        </a>
-                    </div>
-                    <div class="nav-item">
-                        <a class="nav-link" href="/traffic-analysis">
-                            <i class="bi bi-graph-up"></i>
-                            Traffic Analysis
-                        </a>
-                    </div>
-                    <div class="nav-link" href="/alerts-center">
-                            <i class="bi bi-bell"></i>
-                            Alerts Center
-                            <span class="badge bg-danger ms-auto">3</span>
-                        </a>
-                    </div>
-                    <div class="nav-item">
-                        <a class="nav-link" href="/threat-hunting">
-                            <i class="bi bi-binoculars"></i>
-                            Threat Hunting
-                        </a>
-                    </div>
-                    <div class="nav-item">
-                        <a class="nav-link" href="/reports">
-                            <i class="bi bi-file-earmark-text"></i>
-                            Reports
-                        </a>
-                    </div>
-                    <div class="nav-item">
-                        <a class="nav-link" href="/settings">
-                            <i class="bi bi-gear"></i>
-                            Settings
-                        </a>
-                    </div>
-                </div>
+            <div class="m-item">
+                <span class="m-key">Open incidents</span>
+                <span class="m-val" id="hero-incidents">—</span>
+            </div>
+            <div class="m-item">
+                <span class="m-key">Known attackers</span>
+                <span class="m-val" id="hero-known">—</span>
+            </div>
+            <div class="m-item">
+                <span class="m-key">Posture</span>
+                <span class="m-val" id="hero-posture">—</span>
             </div>
         </div>
     </div>
 
-    <!-- Main Content -->
-    <div class="main-content">
-        <!-- Top Navigation -->
-        <nav class="navbar-top">
-            <div class="container-fluid d-flex justify-content-between align-items-center">
-                <div>
-                    <h3 class="mb-0">Real-time Threat Dashboard</h3>
-                    <small class="text-muted">Monitoring your system 24/7</small>
-                </div>
-                <div class="d-flex align-items-center gap-3">
-                    <div class="d-flex align-items-center">
-                        <span class="monitoring-indicator monitoring-active"></span>
-                        <span>Live Monitoring</span>
-                    </div>
-                    <div class="btn-group">
-                        <button id="monitoringToggle" class="btn-action">
-                            <i class="bi bi-pause-fill"></i> Pause
-                        </button>
-                        <button class="btn-action" onclick="performScan()">
-                            <i class="bi bi-search"></i> Scan Now
-                        </button>
-                    </div>
-                    <div class="dropdown">
-                        <button class="btn btn-outline-light dropdown-toggle" data-bs-toggle="dropdown">
-                            <i class="bi bi-person-circle"></i> {{ user.name }}
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end">
-                            <li><a class="dropdown-item" href="/profile"><i class="bi bi-person"></i> Profile</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item text-danger" href="/logout"><i class="bi bi-box-arrow-right"></i> Logout</a></li>
-                        </ul>
-                    </div>
+    <div class="hero-3d" data-hero3d>
+        <canvas class="hero-3d-canvas" aria-hidden="true"></canvas>
+        <div class="hero-3d-shadow"></div>
+        <span class="hero-3d-tag" style="top:18px; left:18px;">Asset mesh</span>
+        <span class="hero-3d-tag" style="top:48%; right:18px;">Detection</span>
+        <span class="hero-3d-tag" style="bottom:58px; left:18px;">Attacker memory</span>
+        <div class="hero-3d-badge"><span class="pulse-dot"></span> Streaming telemetry</div>
+    </div>
+</section>
+
+<!-- ── Bento: metric cards ── -->
+<section class="bento mb-4">
+    <div class="metric-card metric-card-accent-critical span-3 reveal" style="--d:0ms">
+        <div class="d-flex align-items-start justify-content-between mb-3">
+            <span class="m-label">Critical findings</span>
+            <div class="stat-icon stat-icon-critical"><i class="bi bi-shield-x"></i></div>
+        </div>
+        <div class="d-flex align-items-baseline gap-2">
+            <span class="m-value text-danger" id="metric-critical">0</span>
+            <span class="m-sub">active threats</span>
+        </div>
+    </div>
+
+    <div class="metric-card metric-card-accent-high span-3 reveal" style="--d:60ms">
+        <div class="d-flex align-items-start justify-content-between mb-3">
+            <span class="m-label">High findings</span>
+            <div class="stat-icon stat-icon-high"><i class="bi bi-exclamation-octagon"></i></div>
+        </div>
+        <div class="d-flex align-items-baseline gap-2">
+            <span class="m-value text-terracotta" id="metric-high">0</span>
+            <span class="m-sub">requires action</span>
+        </div>
+    </div>
+
+    <div class="metric-card metric-card-accent-assets span-3 reveal" style="--d:120ms">
+        <div class="d-flex align-items-start justify-content-between mb-3">
+            <span class="m-label">Inventoried assets</span>
+            <div class="stat-icon stat-icon-assets"><i class="bi bi-hdd-network"></i></div>
+        </div>
+        <div class="d-flex align-items-baseline gap-2">
+            <span class="m-value text-forest" id="metric-assets">0</span>
+            <span class="m-sub">monitored hosts</span>
+        </div>
+    </div>
+
+    <div class="metric-card metric-card-accent-posture span-3 reveal" style="--d:180ms">
+        <div class="d-flex align-items-start justify-content-between mb-3">
+            <span class="m-label">Security posture</span>
+            <div class="stat-icon stat-icon-posture"><i class="bi bi-shield-check"></i></div>
+        </div>
+        <div class="d-flex align-items-baseline gap-2">
+            <span class="m-value" id="metric-score">100/100</span>
+            <span class="m-sub" id="posture-rating">SECURE</span>
+        </div>
+    </div>
+</section>
+
+<!-- ── Charts ── -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="soc-card h-100 mb-0 reveal">
+            <div class="soc-card-header">
+                <span><i class="bi bi-graph-up me-2"></i>Threat event timeline</span>
+                <span class="live-pulse-badge"><span class="pulse-dot"></span> Real-time</span>
+            </div>
+            <div class="soc-card-body">
+                <div style="height: 234px; position: relative;">
+                    <canvas id="timelineChart"></canvas>
                 </div>
             </div>
-        </nav>
-
-        <!-- Dashboard Content -->
-        <div class="container-fluid mt-4">
-            <!-- Stats Cards -->
-            <div class="row">
-                <div class="col-xl-2 col-lg-4 col-md-6">
-                    <div class="card stat-card">
-                        <div class="card-body">
-                            <i class="bi bi-shield-exclamation text-muted" style="font-size: 24px;"></i>
-                            <div class="stat-value stat-total" id="totalThreats">0</div>
-                            <div class="text-muted">Total Threats</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-xl-2 col-lg-4 col-md-6">
-                    <div class="card stat-card">
-                        <div class="card-body">
-                            <i class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 24px;"></i>
-                            <div class="stat-value stat-critical" id="criticalThreats">0</div>
-                            <div class="text-muted">Critical</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-xl-2 col-lg-4 col-md-6">
-                    <div class="card stat-card">
-                        <div class="card-body">
-                            <i class="bi bi-exclamation-triangle text-warning" style="font-size: 24px;"></i>
-                            <div class="stat-value stat-high" id="highThreats">0</div>
-                            <div class="text-muted">High Risk</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-xl-2 col-lg-4 col-md-6">
-                    <div class="card stat-card">
-                        <div class="card-body">
-                            <i class="bi bi-shield-check text-success" style="font-size: 24px;"></i>
-                            <div class="stat-value stat-total" id="securityScore">100</div>
-                            <div class="text-muted">Security Score</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-xl-2 col-lg-4 col-md-6">
-                    <div class="card stat-card">
-                        <div class="card-body">
-                            <i class="bi bi-cpu text-info" style="font-size: 24px;"></i>
-                            <div class="stat-value" id="cpuUsage">0%</div>
-                            <div class="text-muted">CPU Usage</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-xl-2 col-lg-4 col-md-6">
-                    <div class="card stat-card">
-                        <div class="card-body">
-                            <i class="bi bi-memory text-info" style="font-size: 24px;"></i>
-                            <div class="stat-value" id="memoryUsage">0%</div>
-                            <div class="text-muted">Memory</div>
-                        </div>
-                    </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="soc-card h-100 mb-0 reveal" style="--d:80ms">
+            <div class="soc-card-header">
+                <span><i class="bi bi-pie-chart me-2"></i>Severity distribution</span>
+            </div>
+            <div class="soc-card-body">
+                <div style="height: 234px; position: relative; display: flex; align-items: center; justify-content: center;">
+                    <canvas id="riskPieChart"></canvas>
                 </div>
             </div>
+        </div>
+    </div>
+</div>
 
-            <!-- Quick Upload Card -->
-            <div class="row mt-4">
-                <div class="col-lg-12">
-                    <div class="card" style="background: linear-gradient(135deg, rgba(0, 180, 216, 0.1), rgba(42, 157, 143, 0.1)); border: 2px dashed rgba(0, 180, 216, 0.3);">
-                        <div class="card-body">
-                            <div class="row align-items-center">
-                                <div class="col-lg-8">
-                                    <h5 style="color: var(--cyber-blue); margin-bottom: 10px;">
-                                        <i class="bi bi-cloud-upload"></i> Quick File Scanner
-                                    </h5>
-                                    <p class="text-muted mb-0">Upload any file to scan it for potential threats, malware, and suspicious content. Get detailed analysis results instantly.</p>
-                                </div>
-                                <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
-                                    <a href="/scan" class="btn-action">
-                                        <i class="bi bi-upload"></i> Open File Scanner
-                                    </a>
-                                </div>
+<!-- ── Live threat feed ── -->
+<div class="soc-card mb-4 reveal">
+    <div class="soc-card-header">
+        <span><i class="bi bi-broadcast me-2"></i>Live threat feed</span>
+        <span id="live-feed-status" class="live-pulse-badge">
+            <span class="pulse-dot"></span> Connecting…
+        </span>
+    </div>
+    <div class="soc-card-body p-0">
+        <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
+            <table class="table table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Detected event</th>
+                        <th>Identifier</th>
+                        <th>Severity</th>
+                        <th>Attacker memory</th>
+                    </tr>
+                </thead>
+                <tbody id="live-feed-body">
+                    <tr id="live-feed-placeholder">
+                        <td colspan="5">
+                            <div class="state-block">
+                                <span class="spinner-border spinner-border-sm" role="status"></span>
+                                Waiting for real-time detections…
                             </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 
-            <!-- Charts and Visualizations -->
-            <div class="row mt-4">
-                <div class="col-lg-8">
-                    <div class="card">
-                        <div class="card-header d-flex justify-content-between align-items-center">
-                            <span><i class="bi bi-graph-up"></i> Threat Timeline (Last 7 Days)</span>
-                            <select class="form-select form-select-sm" style="width: auto;" id="timelineFilter">
-                                <option value="7">7 Days</option>
-                                <option value="30">30 Days</option>
-                                <option value="90">90 Days</option>
-                            </select>
-                        </div>
-                        <div class="card-body">
-                            <canvas id="threatTimelineChart" height="250"></canvas>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-lg-4">
-                    <div class="card">
-                        <div class="card-header">
-                            <i class="bi bi-pie-chart"></i> Threat Categories
-                        </div>
-                        <div class="card-body">
-                            <canvas id="threatCategoryChart" height="250"></canvas>
-                        </div>
-                    </div>
-                </div>
+<!-- ── Findings + incidents ── -->
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="soc-card mb-0 h-100 reveal">
+            <div class="soc-card-header">
+                <span><i class="bi bi-bug me-2"></i>Top prioritized findings</span>
+                <a href="/vulnerabilities" class="btn btn-outline-info btn-sm">Inventory</a>
             </div>
-
-            <!-- Threats List and Heatmap -->
-            <div class="row mt-4">
-                <div class="col-lg-6">
-                    <div class="card">
-                        <div class="card-header d-flex justify-content-between align-items-center">
-                            <span><i class="bi bi-list-ul"></i> Recent Threats</span>
-                            <button class="btn-action btn-sm" onclick="refreshThreats()">
-                                <i class="bi bi-arrow-clockwise"></i> Refresh
-                            </button>
-                        </div>
-                        <div class="card-body" style="max-height: 400px; overflow-y: auto;">
-                            <div id="threatsList">
-                                <!-- Threats will be loaded here -->
-                                <div class="text-center py-5">
-                                    <div class="spinner-border text-primary" role="status">
-                                        <span class="visually-hidden">Loading...</span>
+            <div class="soc-card-body p-0">
+                <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th>Finding</th>
+                                <th>Severity</th>
+                                <th>Category</th>
+                                <th>Risk</th>
+                            </tr>
+                        </thead>
+                        <tbody id="findings-table-body">
+                            <tr>
+                                <td colspan="4">
+                                    <div class="state-block">
+                                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                                        Loading prioritized findings…
                                     </div>
-                                    <p class="mt-3">Loading threats data...</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-lg-6">
-                    <div class="card">
-                        <div class="card-header">
-                            <i class="bi bi-thermometer"></i> Threat Heatmap
-                        </div>
-                        <div class="card-body">
-                            <div class="heatmap" id="threatHeatmap">
-                                <!-- Heatmap will be generated here -->
-                            </div>
-                            <div class="mt-3 d-flex justify-content-between">
-                                <div class="text-center">
-                                    <div style="width: 20px; height: 20px; background: var(--safe-green); display: inline-block; border-radius: 3px;"></div>
-                                    <small class="text-muted ms-2">Low Risk</small>
-                                </div>
-                                <div class="text-center">
-                                    <div style="width: 20px; height: 20px; background: #ffd166; display: inline-block; border-radius: 3px;"></div>
-                                    <small class="text-muted ms-2">Medium</small>
-                                </div>
-                                <div class="text-center">
-                                    <div style="width: 20px; height: 20px; background: var(--warning-orange); display: inline-block; border-radius: 3px;"></div>
-                                    <small class="text-muted ms-2">High</small>
-                                </div>
-                                <div class="text-center">
-                                    <div style="width: 20px; height: 20px; background: var(--alert-red); display: inline-block; border-radius: 3px;"></div>
-                                    <small class="text-muted ms-2">Critical</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Network Activity -->
-            <div class="row mt-4">
-                <div class="col-lg-6">
-                    <div class="card">
-                        <div class="card-header">
-                            <i class="bi bi-hdd-network"></i> Top Source IPs
-                        </div>
-                        <div class="card-body">
-                            <div id="sourceIPs">
-                                <!-- Source IPs will be loaded here -->
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-lg-6">
-                    <div class="card">
-                        <div class="card-header">
-                            <i class="bi bi-server"></i> Top Destination IPs
-                        </div>
-                        <div class="card-body">
-                            <div id="destIPs">
-                                <!-- Destination IPs will be loaded here -->
-                            </div>
-                        </div>
-                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Alert Popup Container -->
-    <div id="alertContainer"></div>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        // Global variables
-        let socket;
-        let monitoringActive = true;
-        let threatTimelineChart, threatCategoryChart;
-        
-        // Refresh dashboard data (alias for loadDashboardData)
-        function refreshDashboardData() {
-            loadDashboardData();
-        }
-
-        // Initialize WebSocket connection
-        function initWebSocket() {
-            socket = io({
-                transports: ['polling', 'websocket'],
-                upgrade: true
-            });
-            
-            socket.on('connect', function() {
-                console.log('WebSocket connected');
-            });
-            
-            socket.on('threat_alert', function(data) {
-                showAlertPopup(data);
-                refreshDashboardData();
-            });
-            
-            socket.on('system_metrics', function(data) {
-                updateSystemMetrics(data);
-            });
-        }
-        
-        // Show alert popup
-        function showAlertPopup(data) {
-            const alertClass = data.critical ? 'alert-popup' : 'alert-popup warning';
-            const icon = data.critical ? 'bi-exclamation-triangle-fill' : 'bi-exclamation-triangle';
-            const title = data.critical ? 'CRITICAL THREAT DETECTED' : 'THREAT ALERT';
-            
-            const alertHTML = `
-                <div class="${alertClass}">
-                    <div class="d-flex justify-content-between align-items-start">
-                        <div>
-                            <h5 class="mb-1"><i class="bi ${icon} me-2"></i>${title}</h5>
-                            <p class="mb-2">${data.description}</p>
-                            <small class="opacity-75">${new Date(data.timestamp).toLocaleTimeString()}</small>
-                        </div>
-                        <button class="btn btn-sm btn-outline-light" onclick="this.parentElement.parentElement.remove()">
-                            <i class="bi bi-x"></i>
-                        </button>
-                    </div>
-                    <div class="mt-3">
-                        <button class="btn-action btn-sm me-2" onclick="mitigateThreat('${data.threat_id}')">
-                            <i class="bi bi-shield-check"></i> Mitigate
-                        </button>
-                        <button class="btn-action btn-sm" onclick="viewThreatDetails('${data.threat_id}')">
-                            <i class="bi bi-info-circle"></i> Details
-                        </button>
-                    </div>
+    <div class="col-lg-5">
+        <div class="soc-card mb-0 h-100 reveal" style="--d:80ms">
+            <div class="soc-card-header">
+                <span><i class="bi bi-exclamation-triangle me-2"></i>Active incidents</span>
+                <a href="/incidents" class="btn btn-outline-info btn-sm">Incident center</a>
+            </div>
+            <div class="soc-card-body p-0">
+                <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Title</th>
+                                <th>Severity</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="incidents-table-body">
+                            <tr>
+                                <td colspan="4">
+                                    <div class="state-block">
+                                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                                        Loading active incidents…
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
-            `;
-            
-            const container = document.getElementById('alertContainer');
-            container.insertAdjacentHTML('afterbegin', alertHTML);
-            
-            // Auto-remove after 10 seconds for non-critical alerts
-            if (!data.critical) {
-                setTimeout(() => {
-                    const alert = container.querySelector('.alert-popup');
-                    if (alert) alert.remove();
-                }, 10000);
-            }
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/vstd-hero.js" type="module"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    /* ── Animated counters ─────────────────────────────────────────────── */
+    function animateValue(el, to, suffix) {
+        if (!el) return;
+        var from = parseFloat(String(el.innerText).replace(/[^0-9.]/g, '')) || 0;
+        var start = null, dur = 800;
+        function tick(ts) {
+            if (start === null) start = ts;
+            var p = Math.min((ts - start) / dur, 1);
+            var eased = 1 - Math.pow(1 - p, 3);
+            el.innerText = Math.round(from + (to - from) * eased) + (suffix || '');
+            if (p < 1) requestAnimationFrame(tick);
         }
-        
-        // Toggle monitoring
-        document.getElementById('monitoringToggle').addEventListener('click', function() {
-            monitoringActive = !monitoringActive;
-            const action = monitoringActive ? 'stop' : 'start';
-            const button = this;
-            const icon = button.querySelector('i');
-            const text = button.querySelector('span');
-            
-            fetch('/api/monitoring/toggle', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({action: action})
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    if (monitoringActive) {
-                        icon.className = 'bi bi-pause-fill';
-                        button.innerHTML = '<i class="bi bi-pause-fill"></i> Pause';
-                    } else {
-                        icon.className = 'bi bi-play-fill';
-                        button.innerHTML = '<i class="bi bi-play-fill"></i> Resume';
-                    }
+        requestAnimationFrame(tick);
+    }
+
+    /* ── Charts ────────────────────────────────────────────────────────── */
+    var gridColor = 'rgba(24, 61, 53, 0.07)';
+    var tickColor = '#8B887E';
+    var timelineChart, riskPieChart;
+
+    if (window.Chart) {
+        Chart.defaults.font.family = "'Manrope', system-ui, sans-serif";
+        Chart.defaults.font.size = 11;
+
+        var ctxTimeline = document.getElementById('timelineChart').getContext('2d');
+        var gradientLine = ctxTimeline.createLinearGradient(0, 0, 0, 220);
+        gradientLine.addColorStop(0, 'rgba(24, 61, 53, 0.22)');
+        gradientLine.addColorStop(1, 'rgba(24, 61, 53, 0.0)');
+
+        timelineChart = new Chart(ctxTimeline, {
+            type: 'line',
+            data: {
+                labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                datasets: [{
+                    label: 'Threat events',
+                    data: [0, 0, 0, 0, 0, 0, 0],
+                    borderColor: '#183D35',
+                    backgroundColor: gradientLine,
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.38,
+                    pointBackgroundColor: '#C87960',
+                    pointBorderColor: '#FFFDF8',
+                    pointBorderWidth: 2,
+                    pointRadius: 3.5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false }, border: { display: false }, ticks: { color: tickColor } },
+                    y: { grid: { color: gridColor }, border: { display: false }, ticks: { color: tickColor }, beginAtZero: true }
                 }
-            });
+            }
         });
-        
-        // Perform system scan
-        function performScan() {
-            fetch('/api/system/scan', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'}
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    alert(`Scan completed. Found ${data.threats_found} threats.`);
-                    refreshDashboardData();
-                }
-            });
-        }
-        
-        // Refresh threats list
-        function refreshThreats() {
-            loadDashboardData();
-        }
-        
-        // Mitigate threat
-        function mitigateThreat(threatId) {
-            fetch(`/api/threats/mitigate/${threatId}`, {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({action: 'manual_mitigation'})
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    alert('Threat mitigated successfully');
-                    refreshDashboardData();
-                }
-            });
-        }
-        
-        // View threat details
-        function viewThreatDetails(threatId) {
-            fetch(`/api/threats/${threatId}/details`)
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    // Show threat details in modal
-                    showThreatDetailsModal(data.threat, data.related_threats);
-                }
-            });
-        }
-        
-        // Load dashboard data
-        function loadDashboardData() {
-            fetch('/api/dashboard-data')
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    updateDashboard(data);
-                }
-            });
-        }
-        
-        // Update dashboard with data
-        function updateDashboard(data) {
-            // Update stats
-            document.getElementById('totalThreats').textContent = data.threat_stats.total;
-            document.getElementById('criticalThreats').textContent = data.threat_stats.critical;
-            document.getElementById('highThreats').textContent = data.threat_stats.high;
-            
-            // Update threats list
-            updateThreatsList(data.recent_threats);
-            
-            // Update IP lists
-            updateIPLists(data.source_ips, data.dest_ips);
-            
-            // Update charts
-            updateCharts(data);
-            
-            // Update system metrics
-            if (data.system_metrics && data.system_metrics.length > 0) {
-                const latest = data.system_metrics[0];
-                document.getElementById('cpuUsage').textContent = Math.round(latest.cpu) + '%';
-                document.getElementById('memoryUsage').textContent = Math.round(latest.memory) + '%';
+
+        var ctxPie = document.getElementById('riskPieChart').getContext('2d');
+        riskPieChart = new Chart(ctxPie, {
+            type: 'doughnut',
+            data: {
+                labels: ['Critical', 'High', 'Medium', 'Low'],
+                datasets: [{
+                    data: [0, 0, 0, 0],
+                    backgroundColor: ['#9E3B26', '#C87960', '#A9863B', '#5C7A5E'],
+                    borderColor: '#FFFDF8',
+                    borderWidth: 3,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: '#57564F', font: { size: 11.5 }, padding: 16, usePointStyle: true, pointStyle: 'circle' } }
+                },
+                cutout: '70%'
             }
+        });
+    }
+
+    function sevBadge(sev) {
+        var s = (sev || 'low').toLowerCase();
+        if (s === 'critical') return '<span class="badge-severity badge-critical">Critical</span>';
+        if (s === 'high') return '<span class="badge-severity badge-high">High</span>';
+        if (s === 'medium') return '<span class="badge-severity badge-medium">Medium</span>';
+        return '<span class="badge-severity badge-low">Low</span>';
+    }
+
+    async function loadDashboardData() {
+        try {
+            var assetsResp = await fetch('/api/v1/assets');
+            var assets = assetsResp.ok ? await assetsResp.json() : [];
+            animateValue(document.getElementById('metric-assets'), assets.length);
+            document.getElementById('hero-assets').innerText = assets.length;
+
+            var findingsResp = await fetch('/api/v1/findings');
+            var findings = findingsResp.ok ? await findingsResp.json() : [];
+
+            var criticalCount = 0, highCount = 0, mediumCount = 0, lowCount = 0;
+            findings.forEach(function (f) {
+                var sev = (f.severity || '').toLowerCase();
+                if (sev === 'critical') criticalCount++;
+                else if (sev === 'high') highCount++;
+                else if (sev === 'medium') mediumCount++;
+                else if (sev === 'low') lowCount++;
+            });
+
+            animateValue(document.getElementById('metric-critical'), criticalCount);
+            animateValue(document.getElementById('metric-high'), highCount);
+
+            if (riskPieChart) {
+                riskPieChart.data.datasets[0].data = [criticalCount, highCount, mediumCount, lowCount];
+                riskPieChart.update();
+            }
+
+            var score = 100 - (criticalCount * 15 + highCount * 8 + mediumCount * 4 + lowCount * 1);
+            score = Math.max(10, score);
+            var scoreEl = document.getElementById('metric-score');
+            scoreEl.innerText = score + '/100';
+
+            var ratingEl = document.getElementById('posture-rating');
+            var heroPosture = document.getElementById('hero-posture');
+            if (score >= 90) {
+                scoreEl.className = 'm-value text-success';
+                ratingEl.innerText = 'SECURE';
+                if (heroPosture) { heroPosture.innerText = 'Secure'; heroPosture.className = 'm-val text-success'; }
+            } else if (score >= 70) {
+                scoreEl.className = 'm-value text-warning';
+                ratingEl.innerText = 'WARNING';
+                if (heroPosture) { heroPosture.innerText = 'Warning'; heroPosture.className = 'm-val text-warning'; }
+            } else {
+                scoreEl.className = 'm-value text-danger';
+                ratingEl.innerText = 'CRITICAL';
+                if (heroPosture) { heroPosture.innerText = 'Critical'; heroPosture.className = 'm-val text-danger'; }
+            }
+
+            /* Findings table */
+            var findingsBody = document.getElementById('findings-table-body');
+            if (findings.length === 0) {
+                findingsBody.innerHTML = '<tr><td colspan="4"><div class="empty-state"><div class="e-art"><i class="bi bi-check2-circle"></i></div><div class="e-title">No prioritized findings</div><div class="e-desc">Run an authorized scan to populate the finding catalog.</div></div></td></tr>';
+            } else {
+                var sorted = findings.slice().sort(function (a, b) { return b.risk_score - a.risk_score; }).slice(0, 5);
+                findingsBody.innerHTML = sorted.map(function (f) {
+                    return '<tr>' +
+                        '<td><span class="fw-semibold text-forest">' + f.title + '</span></td>' +
+                        '<td>' + sevBadge(f.severity) + '</td>' +
+                        '<td class="fs-8">' + f.category + '</td>' +
+                        '<td><span class="mono fw-bold text-forest">' + Number(f.risk_score).toFixed(0) + '</span></td>' +
+                        '</tr>';
+                }).join('');
+            }
+
+            /* Incidents table */
+            var incidentsResp = await fetch('/api/v1/incidents');
+            var incidents = incidentsResp.ok ? await incidentsResp.json() : [];
+            document.getElementById('hero-incidents').innerText = incidents.length;
+
+            var incidentsBody = document.getElementById('incidents-table-body');
+            if (incidents.length === 0) {
+                incidentsBody.innerHTML = '<tr><td colspan="4"><div class="empty-state"><div class="e-art"><i class="bi bi-shield-check"></i></div><div class="e-title">No active incidents</div><div class="e-desc">The platform is currently clear.</div></div></td></tr>';
+            } else {
+                incidentsBody.innerHTML = incidents.slice(0, 5).map(function (inc) {
+                    return '<tr>' +
+                        '<td class="mono text-muted">INC-' + inc.id + '</td>' +
+                        '<td><span class="fw-semibold text-forest">' + inc.title + '</span></td>' +
+                        '<td>' + sevBadge(inc.severity) + '</td>' +
+                        '<td><span class="status-pill badge-info-q">' + String(inc.status).toUpperCase() + '</span></td>' +
+                        '</tr>';
+                }).join('');
+            }
+
+            /* Known attacker memory */
+            try {
+                var actorsResp = await fetch('/api/v1/threat-actors?known_only=true');
+                if (actorsResp.ok) {
+                    var actors = await actorsResp.json();
+                    animateValue(document.getElementById('hero-known'), actors.length);
+                }
+            } catch (e) { /* optional enrichment */ }
+
+            /* Timeline: findings grouped over the last 7 days */
+            var days = [], counts = [];
+            var today = new Date();
+            for (var i = 6; i >= 0; i--) {
+                var d = new Date(today);
+                d.setDate(today.getDate() - i);
+                days.push(d.toLocaleDateString('en-US', { weekday: 'short' }));
+                var dateStr = d.toISOString().split('T')[0];
+                counts.push(findings.filter(function (f) {
+                    return f.first_detected && f.first_detected.startsWith(dateStr);
+                }).length);
+            }
+            if (timelineChart) {
+                timelineChart.data.labels = days;
+                timelineChart.data.datasets[0].data = counts;
+                timelineChart.update();
+            }
+
+        } catch (e) {
+            console.error('Dashboard error', e);
+            showToast('Failed to load dashboard metrics.', 'danger');
         }
-        
-        // Update threats list
-        function updateThreatsList(threats) {
-            const container = document.getElementById('threatsList');
-            if (threats.length === 0) {
-                container.innerHTML = '<div class="text-center py-5"><i class="bi bi-shield-check" style="font-size: 48px; color: var(--safe-green);"></i><p class="mt-3">No threats detected. System is secure.</p></div>';
+    }
+
+    loadDashboardData();
+    setInterval(loadDashboardData, 30000);
+});
+
+/* ── Real-time feed over Socket.IO ─────────────────────────────────────── */
+document.addEventListener("DOMContentLoaded", function () {
+    var feedBody = document.getElementById('live-feed-body');
+    var statusEl = document.getElementById('live-feed-status');
+    if (!feedBody) return;
+
+    /* identifier(lower) -> learned attacker memory, for backfilled rows */
+    var actorMap = null;
+
+    function severityBadge(sev) {
+        sev = (sev || 'low').toLowerCase();
+        if (sev === 'critical') return '<span class="badge-severity badge-critical">Critical</span>';
+        if (sev === 'high') return '<span class="badge-severity badge-high">High</span>';
+        if (sev === 'medium') return '<span class="badge-severity badge-medium">Medium</span>';
+        return '<span class="badge-severity badge-low">Low</span>';
+    }
+
+    function memoryBadge(ev) {
+        var known = ev.is_known_attacker;
+        var count = ev.attack_count;
+        var level = ev.threat_level;
+        if (known === undefined && actorMap) {
+            var a = actorMap[(ev.destination_ip || '').toLowerCase()];
+            if (a) { known = a.is_known_attacker; count = a.attack_count; level = a.threat_level; }
+        }
+        return known
+            ? '<span class="badge-severity badge-critical"><i class="bi bi-person-exclamation"></i> Known ×' + count + ' (' + level + ')</span>'
+            : '<span class="chip">First seen</span>';
+    }
+
+    function prependFeedRow(ev) {
+        var t = ev.timestamp ? new Date(ev.timestamp).toLocaleTimeString() : '--:--:--';
+        var tr = document.createElement('tr');
+        tr.className = 'feed-row-new';
+        tr.innerHTML =
+            '<td class="mono text-muted">' + t + '</td>' +
+            '<td><span class="fw-semibold text-forest">' + (ev.event_type || '-') + '</span>' +
+            '<div class="text-muted" style="font-size:11.5px">' + String(ev.description || '').slice(0, 90) + '</div></td>' +
+            '<td class="mono text-forest">' + (ev.destination_ip || '-') + '</td>' +
+            '<td>' + severityBadge(ev.severity) + '</td>' +
+            '<td>' + memoryBadge(ev) + '</td>';
+        feedBody.insertBefore(tr, feedBody.firstChild);
+    }
+
+    function clearPlaceholder() {
+        var placeholder = document.getElementById('live-feed-placeholder');
+        if (placeholder) placeholder.remove();
+    }
+
+    /* Replaces the endless loading spinner with a real, non-loading state. */
+    function showFeedState(title, msg) {
+        feedBody.innerHTML = '<tr id="live-feed-placeholder"><td colspan="5">' +
+            '<div class="empty-state">' +
+            '<div class="e-art"><i class="bi bi-broadcast"></i></div>' +
+            '<div class="e-title">' + title + '</div>' +
+            '<div class="e-desc">' + msg + '</div></div></td></tr>';
+    }
+
+    /* ── Initial backfill: show recent detections immediately ── */
+    async function backfillFeed() {
+        try {
+            var actorsResp = await fetch('/api/v1/threat-actors');
+            if (actorsResp.ok) {
+                var actors = await actorsResp.json();
+                actorMap = {};
+                actors.forEach(function (a) { actorMap[(a.identifier || '').toLowerCase()] = a; });
+            }
+        } catch (e) { /* attacker-memory enrichment is optional */ }
+
+        try {
+            var resp = await fetch('/api/v1/events?limit=25');
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            var events = await resp.json();
+            if (!Array.isArray(events) || events.length === 0) {
+                showFeedState('No threat events recorded yet',
+                    'The platform is quiet. New detections will stream here in real time.');
                 return;
             }
-            
-            let html = '';
-            threats.forEach(threat => {
-                const severityClass = `threat-${threat.severity}`;
-                const severityIcon = threat.severity === 'critical' ? 'exclamation-triangle-fill' : 
-                                   threat.severity === 'high' ? 'exclamation-triangle' :
-                                   threat.severity === 'medium' ? 'exclamation' : 'info-circle';
-                
-                html += `
-                    <div class="threat-item ${severityClass}">
-                        <div class="d-flex justify-content-between align-items-start">
-                            <div>
-                                <h6 class="mb-1"><i class="bi bi-${severityIcon} me-2"></i>${threat.threat_type}</h6>
-                                <p class="mb-1 small">${threat.description}</p>
-                                <div class="mt-2">
-                                    ${threat.source_ip ? `<span class="ip-badge me-2">From: ${threat.source_ip}</span>` : ''}
-                                    ${threat.destination_ip ? `<span class="ip-badge me-2">To: ${threat.destination_ip}</span>` : ''}
-                                    ${threat.port ? `<span class="ip-badge">Port: ${threat.port}</span>` : ''}
-                                </div>
-                            </div>
-                            <div class="text-end">
-                                <small class="text-muted d-block">${new Date(threat.detected_at).toLocaleTimeString()}</small>
-                                ${threat.status === 'detected' ? 
-                                    `<button class="btn-action btn-sm mt-2" onclick="mitigateThreat('${threat.threat_id}')">Mitigate</button>` : 
-                                    `<span class="badge bg-success mt-2">${threat.status}</span>`
-                                }
-                            </div>
-                        </div>
-                    </div>
-                `;
-            });
-            
-            container.innerHTML = html;
+            clearPlaceholder();
+            /* API returns newest first; prepend oldest-first so newest lands on top */
+            events.slice().reverse().forEach(prependFeedRow);
+        } catch (e) {
+            showFeedState('Could not load recent events',
+                'Live detections will still stream in below as they are detected.');
         }
-        
-        // Update IP lists
-        function updateIPLists(sourceIPs, destIPs) {
-            const sourceContainer = document.getElementById('sourceIPs');
-            const destContainer = document.getElementById('destIPs');
-            
-            let sourceHTML = '';
-            sourceIPs.forEach(ip => {
-                sourceHTML += `
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <code class="ip-badge">${ip.ip}</code>
-                        <span class="badge bg-primary">${ip.count} threats</span>
-                    </div>
-                `;
-            });
-            
-            let destHTML = '';
-            destIPs.forEach(ip => {
-                destHTML += `
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <code class="ip-badge">${ip.ip}</code>
-                        <span class="badge bg-primary">${ip.count} threats</span>
-                    </div>
-                `;
-            });
-            
-            sourceContainer.innerHTML = sourceHTML || '<p class="text-muted">No source IP data</p>';
-            destContainer.innerHTML = destHTML || '<p class="text-muted">No destination IP data</p>';
+    }
+
+    backfillFeed();
+
+    /* ── Real-time stream over Socket.IO ── */
+    if (typeof io === 'undefined') {
+        if (statusEl) statusEl.innerHTML = '<span class="pulse-dot" style="background:var(--sev-critical)"></span> Unavailable';
+        return;
+    }
+
+    var socket = io({ transports: ['websocket', 'polling'] });
+
+    socket.on('connect', function () {
+        if (statusEl) statusEl.innerHTML = '<span class="pulse-dot"></span> Live';
+    });
+    socket.on('disconnect', function () {
+        if (statusEl) statusEl.innerHTML = '<span class="pulse-dot" style="background:var(--sev-critical)"></span> Offline';
+    });
+    socket.on('connect_error', function () {
+        if (statusEl) statusEl.innerHTML = '<span class="pulse-dot" style="background:var(--sev-critical)"></span> Offline';
+    });
+
+    socket.on('threat_feed', function (data) {
+        var events = (data && data.events) || [];
+        if (!events.length) return;
+
+        clearPlaceholder();
+        events.slice().reverse().forEach(prependFeedRow);
+
+        while (feedBody.children.length > 50) feedBody.removeChild(feedBody.lastChild);
+
+        var top = events[events.length - 1];
+        if (top && (top.severity || '').toLowerCase() === 'critical') {
+            showToast('Critical: ' + top.event_type + ' on ' + top.destination_ip, 'danger');
         }
-        
-        // Update charts
-        function updateCharts(data) {
-            // Update timeline chart
-            const timelineCtx = document.getElementById('threatTimelineChart').getContext('2d');
-            
-            if (threatTimelineChart) {
-                threatTimelineChart.destroy();
-            }
-            
-            threatTimelineChart = new Chart(timelineCtx, {
-                type: 'line',
-                data: {
-                    labels: data.timeline.map(t => t.date),
-                    datasets: [{
-                        label: 'Threats Detected',
-                        data: data.timeline.map(t => t.threats),
-                        borderColor: 'rgba(0, 180, 216, 1)',
-                        backgroundColor: 'rgba(0, 180, 216, 0.1)',
-                        tension: 0.4,
-                        fill: true
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    plugins: {
-                        legend: { display: false }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            grid: { color: 'rgba(255,255,255,0.1)' },
-                            ticks: { color: 'rgba(255,255,255,0.7)' }
-                        },
-                        x: {
-                            grid: { color: 'rgba(255,255,255,0.1)' },
-                            ticks: { color: 'rgba(255,255,255,0.7)' }
-                        }
-                    }
-                }
-            });
-            
-            // Update category chart
-            const categoryCtx = document.getElementById('threatCategoryChart').getContext('2d');
-            
-            if (threatCategoryChart) {
-                threatCategoryChart.destroy();
-            }
-            
-            threatCategoryChart = new Chart(categoryCtx, {
-                type: 'doughnut',
-                data: {
-                    labels: data.categories.map(c => c.name),
-                    datasets: [{
-                        data: data.categories.map(c => c.value),
-                        backgroundColor: [
-                            'rgba(230, 57, 70, 0.8)',    // malware
-                            'rgba(247, 127, 0, 0.8)',    // network
-                            'rgba(42, 157, 143, 0.8)',   // system
-                            'rgba(0, 180, 216, 0.8)',    // data
-                            'rgba(108, 117, 125, 0.8)'   // unknown
-                        ],
-                        borderWidth: 1,
-                        borderColor: 'rgba(255,255,255,0.1)'
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    plugins: {
-                        legend: {
-                            position: 'bottom',
-                            labels: { color: 'rgba(255,255,255,0.7)' }
-                        }
-                    }
-                }
-            });
-        }
-        
-        // Update system metrics
-        function updateSystemMetrics(data) {
-            document.getElementById('cpuUsage').textContent = Math.round(data.cpu_usage) + '%';
-            document.getElementById('memoryUsage').textContent = Math.round(data.memory_usage) + '%';
-        }
-        
-        // Show threat details modal
-        function showThreatDetailsModal(threat, relatedThreats) {
-            // Implement modal for threat details
-            console.log('Threat details:', threat);
-            console.log('Related threats:', relatedThreats);
-            // You can implement a modal here
-        }
-        
-        // Initialize everything when page loads
-        document.addEventListener('DOMContentLoaded', function() {
-            initWebSocket();
-            loadDashboardData();
-            
-            // Refresh data every 30 seconds
-            setInterval(loadDashboardData, 30000);
+    });
+
+    socket.on('incident_feed', function (data) {
+        ((data && data.incidents) || []).forEach(function (inc) {
+            showToast('New incident INC-' + inc.id + ': ' + inc.title, 'warning');
         });
-    </script>
-</body>
-</html>
+    });
+});
+</script>
+{% endblock %}

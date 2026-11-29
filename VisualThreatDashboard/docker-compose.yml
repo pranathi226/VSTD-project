@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: vstd_postgres
+    environment:
+      POSTGRES_DB: vstd_db
+      POSTGRES_USER: vstd_user
+      POSTGRES_PASSWORD: vstd_secure_password_123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vstd_user -d vstd_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: .
+    container_name: vstd_backend
+    command: uvicorn backend.main:app --host 0.0.0.0 --port 8000
+    environment:
+      VSTD_ENV: production
+      DATABASE_URL: postgresql://vstd_user:vstd_secure_password_123@postgres:5432/vstd_db
+      SECRET_KEY: prod-secret-key-vstd-soc-platform-2026
+      JWT_SECRET: prod-jwt-secret-key-vstd-soc-platform-2026
+      ENCRYPTION_KEY: prod-encryption-key-32bytes-vstd-soc
+      CORS_ORIGINS: http://localhost:5000,http://127.0.0.1:5000
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build: .
+    container_name: vstd_frontend
+    command: python app.py
+    environment:
+      VSTD_ENV: production
+      DATABASE_URL: postgresql://vstd_user:vstd_secure_password_123@postgres:5432/vstd_db
+      SECRET_KEY: prod-secret-key-vstd-soc-platform-2026
+    ports:
+      - "5000:5000"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

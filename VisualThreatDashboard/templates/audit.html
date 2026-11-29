@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs{% endblock %}
+{% block page_crumb %}Administration{% endblock %}
+{% block page_heading %}System Audit Trail &amp; Compliance Log{% endblock %}
+
+{% block page_eyebrow %}<span class="eyebrow eyebrow--forest">Administration · Compliance</span>{% endblock %}
+{% block page_subtitle %}
+<p class="lead">A tamper-resistant, append-only record of every privileged action taken across the platform, with source address and outcome.</p>
+{% endblock %}
+{% block page_hero_meta %}
+<div class="page-hero-meta">
+    <div class="m-item">
+        <span class="m-key">Events retained</span>
+        <span class="m-val" id="audit-count-badge">0 Events</span>
+    </div>
+    <div class="m-item">
+        <span class="m-key">Access</span>
+        <span class="m-val">Administrators</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="soc-card reveal">
+    <div class="soc-card-header flex-wrap gap-3">
+        <span><i class="bi bi-journal-text me-2"></i>Audit log stream</span>
+        <div class="d-flex align-items-center gap-2 ms-auto">
+            <div class="input-group input-group-sm" style="width: 250px;">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" id="auditSearchInput" class="form-control form-control-sm" placeholder="Filter audit logs" aria-label="Filter audit logs">
+            </div>
+            <button class="btn btn-sm btn-forest-ghost" id="refreshAuditBtn"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+        </div>
+    </div>
+    <div class="soc-card-body p-0" id="auditContainer">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>User Email</th>
+                        <th>Action</th>
+                        <th>Resource</th>
+                        <th>Source IP</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="audit-table-body">
+                    <tr>
+                        <td colspan="6">
+                            <div class="state-block">
+                                <span class="spinner-border spinner-border-sm" role="status"></span>
+                                <span>Loading system audit logs…</span>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const auditBody = document.getElementById('audit-table-body');
+    const refreshBtn = document.getElementById('refreshAuditBtn');
+    const container = document.getElementById('auditContainer');
+    const searchInput = document.getElementById('auditSearchInput');
+    let allLogs = [];
+
+    async function loadAuditLogs() {
+        try {
+            const resp = await fetch('/api/v1/audit');
+
+            if (resp.status === 403) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="e-art" style="color: var(--sev-critical);"><i class="bi bi-shield-slash"></i></div>
+                        <div class="e-title">Unauthorized access control</div>
+                        <div class="e-desc">Viewing the tamper-resistant system audit trail requires Administrator credentials.</div>
+                    </div>
+                `;
+                return;
+            }
+
+            if (!resp.ok) throw new Error("Failed to load audit logs");
+            allLogs = await resp.json();
+
+            const countBadge = document.getElementById('audit-count-badge');
+            if (countBadge) countBadge.innerText = `${allLogs.length} Events`;
+            renderLogs(allLogs);
+
+        } catch (e) {
+            console.error("Audit load error", e);
+            auditBody.innerHTML = `<tr><td colspan="6"><div class="state-block state-error"><i class="bi bi-exclamation-triangle"></i><span>Failed to fetch audit trail: ${e.message}</span></div></td></tr>`;
+        }
+    }
+
+    function renderLogs(logs) {
+        if (logs.length === 0) {
+            auditBody.innerHTML = `
+                <tr>
+                    <td colspan="6">
+                        <div class="empty-state">
+                            <div class="e-art"><i class="bi bi-inbox"></i></div>
+                            <div class="e-title">No audit events recorded</div>
+                            <div class="e-desc">Privileged actions will be logged here automatically as they occur.</div>
+                        </div>
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        auditBody.innerHTML = logs.map(l => {
+            const statusBadge = l.success
+                ? '<span class="badge-severity badge-low">Success</span>'
+                : '<span class="badge-severity badge-critical">Failed</span>';
+
+            const ts = new Date(l.timestamp).toLocaleString();
+            const email = l.user_email || 'System';
+            const resourceText = l.resource_id ? `${l.resource} (${l.resource_id})` : (l.resource || '-');
+
+            return `
+                <tr>
+                    <td class="text-muted fs-8">${ts}</td>
+                    <td><span class="fw-semibold">${email}</span></td>
+                    <td><span class="chip mono">${l.action}</span></td>
+                    <td><span class="text-secondary fs-8">${resourceText}</span></td>
+                    <td class="mono text-muted fs-8">${l.source_ip || '-'}</td>
+                    <td>${statusBadge}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function(e) {
+            const query = e.target.value.toLowerCase().trim();
+            const filtered = allLogs.filter(l =>
+                (l.user_email || '').toLowerCase().includes(query) ||
+                (l.action || '').toLowerCase().includes(query) ||
+                (l.resource || '').toLowerCase().includes(query) ||
+                (l.source_ip || '').toLowerCase().includes(query)
+            );
+            renderLogs(filtered);
+        });
+    }
+
+    refreshBtn.addEventListener('click', loadAuditLogs);
+    loadAuditLogs();
+});
+</script>
+{% endblock %}

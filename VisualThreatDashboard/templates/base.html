@@ -1,235 +1,150 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}ThreatShield{% endblock %} - Visual Threat Dashboard</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        :root {
-            --navy-dark: #0a1931;
-            --navy-medium: #1a3c6e;
-            --navy-light: #2a5caa;
-            --cyber-blue: #00b4d8;
-            --alert-red: #e63946;
-            --warning-orange: #f77f00;
-            --safe-green: #2a9d8f;
-            --text-light: #f8f9fa;
-            --text-muted: #adb5bd;
-        }
+    <meta name="theme-color" content="#F8F5EF">
+    <meta name="description" content="VSTD — defensive security operations: asset discovery, threat detection, ATT&CK mapping and adaptive attacker memory.">
+    <title>{% block title %}VSTD{% endblock %} · Defensive Threat Operations</title>
 
-        body {
-            background-color: var(--navy-dark);
-            color: var(--text-light);
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-            margin: 0;
-            padding: 0;
-            min-height: 100vh;
-        }
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="/static/css/vstd.css" rel="stylesheet">
 
-        .sidebar {
-            background: linear-gradient(180deg, var(--navy-dark) 0%, var(--navy-medium) 100%);
-            width: 260px;
-            position: fixed;
-            height: 100vh;
-            border-right: 1px solid rgba(255,255,255,0.1);
-            z-index: 1000;
-        }
-
-        .main-content {
-            margin-left: 260px;
-            padding: 20px;
-            min-height: 100vh;
-        }
-
-        .navbar-top {
-            background: rgba(26, 60, 110, 0.9);
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-            padding: 15px 30px;
-            position: sticky;
-            top: 0;
-            z-index: 999;
-            border-radius: 12px;
-            margin-bottom: 20px;
-        }
-
-        .logo {
-            color: var(--cyber-blue);
-            font-size: 24px;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .logo i {
-            font-size: 28px;
-        }
-
-        .nav-item {
-            margin: 8px 0;
-        }
-
-        .nav-link {
-            color: var(--text-muted);
-            padding: 12px 20px;
-            border-radius: 8px;
-            transition: all 0.3s;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            text-decoration: none;
-        }
-
-        .nav-link:hover, .nav-link.active {
-            background: rgba(42, 92, 170, 0.3);
-            color: var(--text-light);
-            border-left: 4px solid var(--cyber-blue);
-        }
-
-        .nav-link i {
-            width: 20px;
-            text-align: center;
-        }
-
-        .card {
-            background: rgba(26, 60, 110, 0.7);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 12px;
-            margin-bottom: 20px;
-            transition: transform 0.3s;
-        }
-
-        .card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-        }
-
-        .card-header {
-            background: rgba(42, 92, 170, 0.5);
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-            padding: 15px 20px;
-            font-weight: 600;
-        }
-
-        .card-body {
-            padding: 20px;
-        }
-
-        .btn-action {
-            background: linear-gradient(135deg, var(--cyber-blue), #0077b6);
-            color: white;
-            border: none;
-            padding: 10px 24px;
-            border-radius: 8px;
-            font-weight: 600;
-            transition: all 0.3s;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .btn-action:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(0, 180, 216, 0.4);
-            color: white;
-        }
-    </style>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script defer src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <script defer src="/static/js/vstd.js"></script>
+    <script>
+        // Safety net: reveal animated content if the interaction layer never boots,
+        // so a failed asset load can never leave the interface blank.
+        window.__vstdRevealFallback = setTimeout(function () {
+            document.querySelectorAll('.reveal').forEach(function (el) {
+                el.classList.add('is-visible');
+            });
+        }, 1600);
+    </script>
     {% block extra_head %}{% endblock %}
 </head>
+
 <body>
-    <!-- Sidebar -->
-    <div class="sidebar">
-        <div class="p-4">
-            <div class="logo">
-                <i class="bi bi-shield-lock"></i>
-                <span>ThreatShield</span>
-            </div>
-            <div class="mt-5">
-                <div class="nav flex-column">
-                    <div class="nav-item">
-                        <a class="nav-link" href="/dashboard">
-                            <i class="bi bi-speedometer2"></i>
-                            Dashboard
-                        </a>
-                    </div>
-                    <div class="nav-item">
-                        <a class="nav-link" href="/global-threats">
-                            <i class="bi bi-globe"></i>
-                            Global Threats
-                        </a>
-                    </div>
-                    <div class="nav-item">
-                        <a class="nav-link" href="/traffic-analysis">
-                            <i class="bi bi-graph-up"></i>
-                            Traffic Analysis
-                        </a>
-                    </div>
-                    <div class="nav-item">
-                        <a class="nav-link" href="/alerts-center">
-                            <i class="bi bi-bell"></i>
-                            Alerts Center
-                        </a>
-                    </div>
-                    <div class="nav-item">
-                        <a class="nav-link" href="/threat-hunting">
-                            <i class="bi bi-binoculars"></i>
-                            Threat Hunting
-                        </a>
-                    </div>
-                    <div class="nav-item">
-                        <a class="nav-link" href="/reports">
-                            <i class="bi bi-file-earmark-text"></i>
-                            Reports
-                        </a>
-                    </div>
-                    <div class="nav-item">
-                        <a class="nav-link" href="/settings">
-                            <i class="bi bi-gear"></i>
-                            Settings
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
-    <!-- Main Content -->
-    <div class="main-content">
-        <!-- Top Navigation -->
-        <nav class="navbar-top">
-            <div class="container-fluid d-flex justify-content-between align-items-center">
+    <!-- ── Navigation rail ── -->
+    <aside class="sidebar" id="sidebarNav" aria-label="Primary">
+        <div>
+            <div class="brand-logo">
+                <div class="brand-logo-icon"><i class="bi bi-shield-lock-fill"></i></div>
                 <div>
-                    <h3 class="mb-0">{% block page_heading %}{% block title_heading %}{% endblock %}{% endblock %}</h3>
-                </div>
-                <div class="d-flex align-items-center gap-3">
-                    {% if user %}
-                    <div class="dropdown">
-                        <button class="btn btn-outline-light dropdown-toggle" data-bs-toggle="dropdown">
-                            <i class="bi bi-person-circle"></i> {{ user.name }}
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end">
-                            <li><a class="dropdown-item" href="/profile"><i class="bi bi-person"></i> Profile</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item text-danger" href="/logout"><i class="bi bi-box-arrow-right"></i> Logout</a></li>
-                        </ul>
-                    </div>
-                    {% endif %}
+                    <div class="brand-logo-title">VSTD</div>
+                    <div class="brand-logo-sub">Defensive Operations</div>
                 </div>
             </div>
-        </nav>
 
-        <!-- Page Content -->
-        <div class="container-fluid mt-4">
-            {% block content %}{% endblock %}
+            <div class="nav-group-label">Overview</div>
+            <nav class="nav flex-column">
+                <a class="nav-link-item {% if request.path == '/dashboard' %}active{% endif %}" href="/dashboard">
+                    <i class="bi bi-grid-1x2"></i> Dashboard <span class="nav-index">01</span>
+                </a>
+            </nav>
+
+            <div class="nav-group-label">Monitor &amp; Intel</div>
+            <nav class="nav flex-column">
+                <a class="nav-link-item {% if request.path == '/incidents' %}active{% endif %}" href="/incidents">
+                    <i class="bi bi-exclamation-triangle"></i> Incidents <span class="nav-index">02</span>
+                </a>
+                <a class="nav-link-item {% if request.path == '/global-threats' %}active{% endif %}" href="/global-threats">
+                    <i class="bi bi-globe2"></i> Threat Intel <span class="nav-index">03</span>
+                </a>
+            </nav>
+
+            <div class="nav-group-label">Security Controls</div>
+            <nav class="nav flex-column">
+                <a class="nav-link-item {% if request.path == '/assets' %}active{% endif %}" href="/assets">
+                    <i class="bi bi-hdd-network"></i> Asset Inventory <span class="nav-index">04</span>
+                </a>
+                <a class="nav-link-item {% if request.path == '/vulnerabilities' %}active{% endif %}" href="/vulnerabilities">
+                    <i class="bi bi-bug"></i> Vulnerabilities <span class="nav-index">05</span>
+                </a>
+                <a class="nav-link-item {% if request.path == '/scan-tools' %}active{% endif %}" href="/scan-tools">
+                    <i class="bi bi-radar"></i> Scanner Console <span class="nav-index">06</span>
+                </a>
+            </nav>
+
+            <div class="nav-group-label">Administration</div>
+            <nav class="nav flex-column">
+                <a class="nav-link-item {% if request.path == '/audit' %}active{% endif %}" href="/audit">
+                    <i class="bi bi-journal-text"></i> Audit Logs <span class="nav-index">07</span>
+                </a>
+                <a class="nav-link-item {% if request.path == '/settings' %}active{% endif %}" href="/settings">
+                    <i class="bi bi-sliders2"></i> Settings <span class="nav-index">08</span>
+                </a>
+            </nav>
         </div>
-    </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+        <div class="sidebar-foot">
+            <span class="ver">v2.0.0</span>
+            <span class="boundary">Defensive boundary</span>
+        </div>
+    </aside>
+
+    <!-- ── Main surface ── -->
+    <main class="main-content">
+        <header class="navbar-top">
+            <div class="d-flex align-items-center gap-3">
+                <button class="sidebar-toggle-btn" id="sidebarToggleBtn" aria-label="Toggle navigation">
+                    <i class="bi bi-list"></i>
+                </button>
+                <div class="d-none d-sm-block">
+                    <div class="navbar-crumb">{% block page_crumb %}Security Operations{% endblock %}</div>
+                    <div class="navbar-title">{% block page_heading %}Operations Center{% endblock %}</div>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 gap-sm-3">
+                <span class="live-pulse-badge d-none d-md-inline-flex">
+                    <span class="pulse-dot"></span> Live monitor
+                </span>
+
+                {% if user %}
+                <div class="dropdown">
+                    <button class="user-chip dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="avatar">{{ (user.name or user.email or 'U')[0] }}</span>
+                        <span class="d-none d-md-inline">{{ user.name or user.email }}</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="/settings"><i class="bi bi-sliders2 me-2"></i>Account settings</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="/logout"><i class="bi bi-box-arrow-right me-2"></i>End session</a></li>
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+        </header>
+
+        {% block page_hero %}
+        <header class="page-hero reveal">
+            <div class="page-hero-main">
+                {% block page_eyebrow %}{% endblock %}
+                <h1 class="display-1">{{ self.page_heading() }}</h1>
+                {% block page_subtitle %}{% endblock %}
+                {% block page_hero_meta %}{% endblock %}
+            </div>
+            <div class="page-hero-actions">{% block page_hero_actions %}{% endblock %}</div>
+            <div class="page-hero-watermark" aria-hidden="true">{{ self.page_crumb() }}</div>
+        </header>
+        {% endblock %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <div id="toastContainer" class="toast-container-custom" aria-live="polite"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     {% block extra_scripts %}{% endblock %}
 </body>
+
 </html>

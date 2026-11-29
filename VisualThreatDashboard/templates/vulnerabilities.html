@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block title %}Vulnerabilities{% endblock %}
+{% block page_crumb %}Security Controls{% endblock %}
+{% block page_heading %}Vulnerability &amp; Finding Prioritization{% endblock %}
+
+{% block page_eyebrow %}<span class="eyebrow eyebrow--forest">Security Controls · Detections</span>{% endblock %}
+{% block page_subtitle %}
+<p class="lead">Every detection the scanners have raised, mapped to MITRE ATT&amp;CK and ranked by risk. Expand a finding to read its evidence, remediation and detection timeline.</p>
+{% endblock %}
+{% block page_hero_meta %}
+<div class="page-hero-meta">
+    <div class="m-item">
+        <span class="m-key">Findings logged</span>
+        <span class="m-val" id="vulnerability-count-badge">0 Logged</span>
+    </div>
+    <div class="m-item">
+        <span class="m-key">Classification</span>
+        <span class="m-val">ATT&amp;CK mapped</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="soc-card reveal">
+    <div class="soc-card-header flex-wrap gap-3">
+        <span><i class="bi bi-bug me-2"></i>Security findings &amp; ATT&amp;CK classification</span>
+        <div class="d-flex align-items-center gap-2 ms-auto">
+            <div class="input-group input-group-sm" style="width: 250px;">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" id="findingSearchInput" class="form-control form-control-sm" placeholder="Filter vulnerabilities" aria-label="Filter findings">
+            </div>
+            <button class="btn btn-sm btn-forest-ghost" id="refreshFindingsBtn"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+        </div>
+    </div>
+    <div class="soc-card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th style="width: 44px;"></th>
+                        <th>Vulnerability / Finding</th>
+                        <th>Category</th>
+                        <th>Severity</th>
+                        <th>Confidence</th>
+                        <th>MITRE ATT&amp;CK</th>
+                        <th>Risk Score</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="findings-table-body">
+                    <tr>
+                        <td colspan="8">
+                            <div class="state-block">
+                                <span class="spinner-border spinner-border-sm" role="status"></span>
+                                <span>Loading vulnerability catalog…</span>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const findingsBody = document.getElementById('findings-table-body');
+    const refreshBtn = document.getElementById('refreshFindingsBtn');
+    const searchInput = document.getElementById('findingSearchInput');
+    let allFindings = [];
+
+    function loadingRow(label) {
+        return `
+            <tr>
+                <td colspan="8">
+                    <div class="state-block">
+                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                        <span>${label}</span>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }
+
+    async function loadFindings() {
+        try {
+            findingsBody.innerHTML = loadingRow('Fetching vulnerabilities…');
+
+            const resp = await fetch('/api/v1/findings');
+            if (!resp.ok) throw new Error("Backend response error");
+            allFindings = await resp.json();
+
+            document.getElementById('vulnerability-count-badge').innerText = `${allFindings.length} Logged`;
+            renderFindings(allFindings);
+
+        } catch (e) {
+            console.error("Finding load error", e);
+            showToast("Failed to fetch vulnerabilities.", "danger");
+            findingsBody.innerHTML = `
+                <tr>
+                    <td colspan="8">
+                        <div class="state-block state-error">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            <span>Could not load vulnerability catalog.</span>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    function renderFindings(findings) {
+        if (findings.length === 0) {
+            findingsBody.innerHTML = `
+                <tr>
+                    <td colspan="8">
+                        <div class="empty-state">
+                            <div class="e-art"><i class="bi bi-shield-check"></i></div>
+                            <div class="e-title">No vulnerabilities logged</div>
+                            <div class="e-desc">Run an authorized scan to initiate assessment. Findings will appear here, mapped and scored.</div>
+                        </div>
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        findingsBody.innerHTML = findings.map(f => {
+            let sevBadge = '';
+            const sev = f.severity.toLowerCase();
+            if (sev === 'critical') sevBadge = '<span class="badge-severity badge-critical">Critical</span>';
+            else if (sev === 'high') sevBadge = '<span class="badge-severity badge-high">High</span>';
+            else if (sev === 'medium') sevBadge = '<span class="badge-severity badge-medium">Medium</span>';
+            else sevBadge = '<span class="badge-severity badge-low">Low</span>';
+
+            let mitreBadge = '<span class="text-muted">-</span>';
+            if (f.mitre_technique_id) {
+                mitreBadge = `<span class="chip mono" title="${f.mitre_technique_name || ''}">${f.mitre_technique_id}</span>`;
+            }
+
+            let statusBadge = `<span class="chip">${f.status}</span>`;
+            if (f.status.toLowerCase() === 'active') {
+                statusBadge = '<span class="badge-severity badge-critical">Active</span>';
+            }
+
+            // Parse evidence dict to string
+            let evidenceStr = '{}';
+            if (f.evidence) {
+                try {
+                    evidenceStr = JSON.stringify(f.evidence, null, 2);
+                } catch(e) {}
+            }
+
+            return `
+                <!-- Main Finding Row -->
+                <tr class="finding-row" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#finding-details-${f.id}">
+                    <td class="text-center"><i class="bi bi-chevron-right text-muted toggle-icon"></i></td>
+                    <td><span class="fw-semibold">${f.title}</span></td>
+                    <td><span class="text-secondary fs-8">${f.category}</span></td>
+                    <td>${sevBadge}</td>
+                    <td><span class="text-secondary fs-8">${f.confidence}</span></td>
+                    <td>${mitreBadge}</td>
+                    <td><span class="mono fw-semibold text-forest">${f.risk_score.toFixed(0)}</span></td>
+                    <td>${statusBadge}</td>
+                </tr>
+                <!-- Expandable Details Row -->
+                <tr class="collapse-row">
+                    <td colspan="8" class="p-0 border-0">
+                        <div class="collapse" id="finding-details-${f.id}">
+                            <div class="p-4">
+                                <div class="row g-4">
+                                    <div class="col-lg-6">
+                                        <h6 class="panel-subhead"><i class="bi bi-file-text"></i>Description</h6>
+                                        <p class="text-secondary fs-8 mb-4">${f.description}</p>
+
+                                        <h6 class="panel-subhead"><i class="bi bi-shield-check"></i>Remediation action</h6>
+                                        <div class="alert alert-success mb-0">
+                                            ${f.remediation || 'No immediate remediation steps provided.'}
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-6">
+                                        <h6 class="panel-subhead"><i class="bi bi-code-square"></i>Evidence payload</h6>
+                                        <div class="mb-4">
+                                            <pre class="terminal-window mono fs-9 mb-0" style="max-height: 160px; overflow-y: auto;">${evidenceStr}</pre>
+                                        </div>
+
+                                        <h6 class="panel-subhead"><i class="bi bi-radar"></i>Detection context</h6>
+                                        <div class="row g-2 fs-8 text-muted">
+                                            <div class="col-6">First detected <span class="text-light d-block">${new Date(f.first_detected).toLocaleString()}</span></div>
+                                            <div class="col-6">Last detected <span class="text-light d-block">${new Date(f.last_detected).toLocaleString()}</span></div>
+                                            ${f.mitre_tactic ? `<div class="col-12 mt-1">MITRE tactic <span class="text-light fw-medium">${f.mitre_tactic}</span></div>` : ''}
+                                            ${f.mitre_technique_name ? `<div class="col-12">MITRE technique <span class="text-light fw-medium">${f.mitre_technique_name}</span></div>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        // Add toggle icon rotation listeners
+        document.querySelectorAll('.finding-row').forEach(row => {
+            row.addEventListener('click', function() {
+                const icon = this.querySelector('.toggle-icon');
+                if (icon) {
+                    icon.classList.toggle('bi-chevron-right');
+                    icon.classList.toggle('bi-chevron-down');
+                }
+            });
+        });
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function(e) {
+            const query = e.target.value.toLowerCase().trim();
+            const filtered = allFindings.filter(f =>
+                (f.title || '').toLowerCase().includes(query) ||
+                (f.category || '').toLowerCase().includes(query) ||
+                (f.severity || '').toLowerCase().includes(query) ||
+                (f.mitre_technique_id || '').toLowerCase().includes(query)
+            );
+            renderFindings(filtered);
+        });
+    }
+
+    refreshBtn.addEventListener('click', loadFindings);
+    loadFindings();
+});
+</script>
+{% endblock %}

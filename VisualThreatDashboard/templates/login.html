@@ -1,180 +1,167 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Login - Visual Threat Dashboard</title>
-    <style>
-      body {
-        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-        margin: 0;
-        padding: 0;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        min-height: 100vh;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-      }
-      .container {
-        background: white;
-        border-radius: 15px;
-        padding: 40px;
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-        width: 100%;
-        max-width: 400px;
-      }
-      h1 {
-        color: #4a5568;
-        text-align: center;
-        margin-bottom: 30px;
-      }
-      .form-group {
-        margin-bottom: 20px;
-      }
-      label {
-        display: block;
-        margin-bottom: 5px;
-        color: #4a5568;
-        font-weight: 500;
-      }
-      input {
-        width: 100%;
-        padding: 12px;
-        border: 1px solid #cbd5e0;
-        border-radius: 8px;
-        font-size: 16px;
-        box-sizing: border-box;
-      }
-      input:focus {
-        outline: none;
-        border-color: #4299e1;
-        box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.1);
-      }
-      .btn {
-        width: 100%;
-        background: #48bb78;
-        color: white;
-        border: none;
-        padding: 15px;
-        border-radius: 8px;
-        font-size: 16px;
-        cursor: pointer;
-        transition: background 0.3s;
-        margin-top: 10px;
-      }
-      .btn:hover {
-        background: #38a169;
-      }
-      .register-link {
-        text-align: center;
-        margin-top: 20px;
-        color: #4a5568;
-      }
-      .register-link a {
-        color: #4299e1;
-        text-decoration: none;
-      }
-      .error {
-        color: #e53e3e;
-        background: #fed7d7;
-        padding: 10px;
-        border-radius: 5px;
-        margin-bottom: 20px;
-        display: none;
-      }
-      .success {
-        color: #38a169;
-        background: #c6f6d5;
-        padding: 10px;
-        border-radius: 5px;
-        margin-bottom: 20px;
-        display: none;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="container">
-      <h1>Welcome Back</h1>
 
-      <div id="message" class="error"></div>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#F8F5EF">
+    <title>Sign in · VSTD Defensive Operations</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="/static/css/vstd.css" rel="stylesheet">
+    <script>
+        // Safety net: reveal animated content if the interaction layer never boots.
+        window.__vstdRevealFallback = setTimeout(function () {
+            document.querySelectorAll('.reveal').forEach(function (el) {
+                el.classList.add('is-visible');
+            });
+        }, 1600);
+    </script>
+</head>
 
-      <form id="loginForm">
-        <div class="form-group">
-          <label for="email">Email Address</label>
-          <input type="email" id="email" name="email" required />
-        </div>
+<body>
+    <div class="auth-shell">
+        <!-- ── Editorial visual column ── -->
+        <section class="auth-visual">
+            <div class="auth-brand reveal">
+                <div class="brand-logo-icon"><i class="bi bi-shield-lock-fill"></i></div>
+                <div>
+                    <div class="t">VSTD</div>
+                    <div class="s">Defensive Operations</div>
+                </div>
+            </div>
 
-        <div class="form-group">
-          <label for="password">Password</label>
-          <input type="password" id="password" name="password" required />
-        </div>
+            <div class="reveal" style="--d:80ms">
+                <span class="eyebrow">Security Operations Center</span>
+                <h2>Watch the network. Learn the attacker.</h2>
+                <p class="lead" style="margin-top:12px">
+                    Continuous asset discovery, ATT&amp;CK-mapped detection and adaptive
+                    attacker memory — unified in a single defensive workspace.
+                </p>
+                <div class="auth-features">
+                    <div class="auth-feature"><i class="bi bi-radar"></i> Live scan &amp; detection pipeline</div>
+                    <div class="auth-feature"><i class="bi bi-diagram-3"></i> MITRE ATT&amp;CK technique mapping</div>
+                    <div class="auth-feature"><i class="bi bi-person-exclamation"></i> Repeat-attacker escalation memory</div>
+                </div>
+            </div>
 
-        <button type="submit" class="btn">Login</button>
-      </form>
+            <div class="hero-3d reveal" data-hero3d style="--d:160ms">
+                <canvas class="hero-3d-canvas" aria-hidden="true"></canvas>
+                <div class="hero-3d-shadow"></div>
+                <span class="hero-3d-tag" style="top:16px; left:18px;">Perimeter</span>
+                <span class="hero-3d-tag" style="top:46%; right:18px;">Detection</span>
+                <span class="hero-3d-tag" style="bottom:56px; left:18px;">Memory</span>
+                <div class="hero-3d-badge"><span class="pulse-dot"></span> Telemetry nominal</div>
+            </div>
 
-      <div class="register-link">
-        Don't have an account? <a href="/register">Register here</a>
-      </div>
+            <div class="auth-visual-foot reveal" style="--d:220ms">
+                Authorized personnel only · Session activity is audited
+            </div>
+        </section>
+
+        <!-- ── Form column ── -->
+        <section class="auth-form-side">
+            <div class="auth-card">
+                <div class="auth-mobile-hero hero-3d" data-hero3d>
+                    <canvas class="hero-3d-canvas" aria-hidden="true"></canvas>
+                </div>
+
+                <div class="auth-head reveal">
+                    <span class="eyebrow eyebrow--forest">Analyst sign-in</span>
+                    <h1>Welcome back.</h1>
+                    <p>Authenticate to open your security operations workspace.</p>
+                </div>
+
+                <div id="alertBox" class="alert alert-danger d-none" role="alert"></div>
+
+                <form id="loginForm" class="reveal" style="--d:60ms">
+                    <div class="mb-3">
+                        <label class="form-label" for="email">Analyst email</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                            <input type="email" id="email" class="form-control" placeholder="name@company.com" autocomplete="username" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="password">Secret password</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-key"></i></span>
+                            <input type="password" id="password" class="form-control" placeholder="••••••••" autocomplete="current-password" required>
+                            <button class="btn btn-outline-secondary px-3" type="button" id="togglePasswordBtn" aria-label="Show password">
+                                <i class="bi bi-eye" id="togglePasswordIcon"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-info w-100 magnetic py-2" id="signInBtn" data-magnet="4">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>Sign in to portal
+                    </button>
+                </form>
+
+                <div class="text-center mt-4 fs-8 text-muted reveal" style="--d:200ms">
+                    Need an analyst key?
+                    <a href="/register" class="fw-semibold">Register credentials</a>
+                </div>
+            </div>
+        </section>
     </div>
 
+    <script src="/static/js/vstd.js" defer></script>
+    <script type="module" src="/static/js/vstd-hero.js"></script>
     <script>
-      document
-        .getElementById("loginForm")
-        .addEventListener("submit", function (e) {
-          e.preventDefault();
+        var toggleBtn = document.getElementById('togglePasswordBtn');
+        var passInput = document.getElementById('password');
+        var passIcon = document.getElementById('togglePasswordIcon');
 
-          const messageDiv = document.getElementById("message");
-          messageDiv.innerHTML = "";
-          messageDiv.className = "error";
-          messageDiv.style.display = "none";
-
-          const email = document.getElementById("email").value;
-          const password = document.getElementById("password").value;
-
-          // Show loading
-          const submitBtn = document.querySelector(".btn");
-          const originalText = submitBtn.innerHTML;
-          submitBtn.innerHTML = "Logging in...";
-          submitBtn.disabled = true;
-
-          // Send login request
-          fetch("/login", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ email, password }),
-          })
-            .then((response) => response.json())
-            .then((data) => {
-              console.log("Login response:", data);
-
-              if (data.success) {
-                messageDiv.innerHTML = "✅ Login successful! Redirecting...";
-                messageDiv.className = "success";
-                messageDiv.style.display = "block";
-
-                // Redirect to dashboard
-                setTimeout(() => {
-                  window.location.href = data.redirect || "/dashboard";
-                }, 1000);
-              } else {
-                messageDiv.innerHTML = "❌ " + data.message;
-                messageDiv.className = "error";
-                messageDiv.style.display = "block";
-                submitBtn.innerHTML = originalText;
-                submitBtn.disabled = false;
-              }
-            })
-            .catch((error) => {
-              console.error("Login error:", error);
-              messageDiv.innerHTML = "❌ Login failed. Please try again.";
-              messageDiv.className = "error";
-              messageDiv.style.display = "block";
-              submitBtn.innerHTML = originalText;
-              submitBtn.disabled = false;
+        if (toggleBtn && passInput && passIcon) {
+            toggleBtn.addEventListener('click', function () {
+                var type = passInput.getAttribute('type') === 'password' ? 'text' : 'password';
+                passInput.setAttribute('type', type);
+                passIcon.className = type === 'password' ? 'bi bi-eye' : 'bi bi-eye-slash';
+                toggleBtn.setAttribute('aria-label', type === 'password' ? 'Show password' : 'Hide password');
             });
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var alertBox = document.getElementById('alertBox');
+            var btn = document.getElementById('signInBtn');
+            alertBox.classList.add('d-none');
+
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Authenticating…';
+
+            var email = document.getElementById('email').value.trim();
+            var password = document.getElementById('password').value;
+
+            try {
+                var resp = await fetch('/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email, password: password })
+                });
+                var data = await resp.json();
+
+                if (data.success) {
+                    window.location.href = data.redirect || '/dashboard';
+                } else {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-box-arrow-in-right me-2"></i>Sign in to portal';
+                    alertBox.textContent = data.message || 'Authentication credentials rejected';
+                    alertBox.classList.remove('d-none');
+                }
+            } catch (err) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-box-arrow-in-right me-2"></i>Sign in to portal';
+                alertBox.textContent = 'Network connection failed. Verify host routing.';
+                alertBox.classList.remove('d-none');
+            }
         });
     </script>
-  </body>
+</body>
+
 </html>

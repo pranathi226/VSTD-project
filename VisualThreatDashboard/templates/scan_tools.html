@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Scanner Console{% endblock %}
+{% block page_crumb %}Security Controls{% endblock %}
+{% block page_heading %}Multi-Tool Security Scanner Console{% endblock %}
+
+{% block page_eyebrow %}<span class="eyebrow eyebrow--forest">Security Controls · Active Assessment</span>{% endblock %}
+{% block page_subtitle %}
+<p class="lead">Launch an authorized, SSRF-hardened assessment against a target host and stream the raw engine output as it returns.</p>
+{% endblock %}
+{% block page_hero_meta %}
+<div class="page-hero-meta">
+    <div class="m-item">
+        <span class="m-key">Guardrails</span>
+        <span class="m-val">Loopback screened</span>
+    </div>
+    <div class="m-item">
+        <span class="m-key">Modules</span>
+        <span class="m-val">7 engines</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <section class="soc-card reveal mb-0">
+            <div class="soc-card-header">
+                <span><i class="bi bi-radar me-2"></i>Launch security scan</span>
+                <span class="chip">SSRF protected</span>
+            </div>
+            <div class="soc-card-body">
+                <form id="scanForm">
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label mb-0" for="targetInput">Target host / IP</label>
+                            <span class="text-muted fs-9">Presets</span>
+                        </div>
+                        <input type="text" id="targetInput" class="form-control mb-2" placeholder="e.g. scanme.nmap.org or 127.0.0.1" required>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <span class="target-preset-chip" onclick="setTarget('127.0.0.1')">127.0.0.1</span>
+                            <span class="target-preset-chip" onclick="setTarget('example.com')">example.com</span>
+                            <span class="target-preset-chip" onclick="setTarget('scanme.nmap.org')">scanme.nmap.org</span>
+                        </div>
+                        <div class="form-text mt-2"><i class="bi bi-shield-check text-success me-1"></i>Strict loopback and private-range validation is active.</div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label" for="toolSelect">Scanner module</label>
+                        <select id="toolSelect" class="form-select">
+                            <option value="custom" selected>Custom TCP Port Probe</option>
+                            <option value="nmap">Nmap Port &amp; Service Scan</option>
+                            <option value="dns">DNS &amp; Domain Security Analyzer</option>
+                            <option value="tls">TLS/SSL Certificate Inspector</option>
+                            <option value="web">Web Security Header Scan</option>
+                            <option value="host">Local Host Security Inspector</option>
+                            <option value="virustotal">VirusTotal Threat Intelligence</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-info w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-play-fill"></i> Execute assessment
+                    </button>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-lg-8">
+        <section class="soc-card reveal mb-0 h-100">
+            <div class="soc-card-header">
+                <span><i class="bi bi-terminal me-2"></i>Live scan output</span>
+                <span id="scanStatusBadge" class="chip">Idle</span>
+            </div>
+            <div class="soc-card-body">
+                <div class="terminal-chrome">
+                    <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                    <span class="host">vstd-scanner-worker@localhost</span>
+                </div>
+                <pre id="scanOutput" class="terminal-window mb-0" style="min-height: 320px; max-height: 480px; overflow-y: auto; border-top-left-radius: 0; border-top-right-radius: 0;">Console initialized. Ready to execute authorized target assessment.
+Select a target host and scanner module to execute a security scan.
+                </pre>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function setTarget(val) {
+    document.getElementById('targetInput').value = val;
+}
+
+document.getElementById('scanForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const target = document.getElementById('targetInput').value.trim();
+    const tool = document.getElementById('toolSelect').value;
+    const output = document.getElementById('scanOutput');
+    const badge = document.getElementById('scanStatusBadge');
+
+    badge.className = 'badge-severity badge-medium';
+    badge.innerText = 'Scanning';
+    output.innerText = `[+] Initiating ${tool.toUpperCase()} scan against target [${target}]...\n`;
+
+    try {
+        const resp = await fetch('/api/v1/scans', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ target: target, tool: tool })
+        });
+        const data = await resp.json();
+
+        if (resp.ok) {
+            output.innerText += `[+] Scan job #${data.id} queued successfully. Polling results...\n`;
+            setTimeout(() => pollScan(data.id), 2000);
+        } else {
+            badge.className = 'badge-severity badge-critical';
+            badge.innerText = 'Error';
+            output.innerText += `[-] Scan Failed: ${data.detail || 'Target rejected or invalid'}\n`;
+        }
+    } catch(err) {
+        badge.className = 'badge-severity badge-critical';
+        badge.innerText = 'Error';
+        output.innerText += `[-] Network Error: ${err.message}\n`;
+    }
+});
+
+async function pollScan(jobId) {
+    const output = document.getElementById('scanOutput');
+    const badge = document.getElementById('scanStatusBadge');
+
+    try {
+        const resp = await fetch(`/api/v1/scans/${jobId}`);
+        const data = await resp.json();
+
+        if (data.status === 'completed') {
+            badge.className = 'badge-severity badge-low';
+            badge.innerText = 'Completed';
+            output.innerText += `\n[+] Scan Job #${jobId} Completed! Fetching results...\n`;
+            try {
+                const resResp = await fetch(`/api/v1/scans/${jobId}/results`);
+                if (resResp.ok) {
+                    const resData = await resResp.json();
+                    output.innerText += `--------------------------------------------------\n`;
+                    output.innerText += `Risk Level: ${resData.risk_level} | Threat Score: ${resData.threat_score}/100 | Duration: ${resData.duration_seconds.toFixed(2)}s\n`;
+                    output.innerText += `--------------------------------------------------\n`;
+                    output.innerText += `${resData.raw_output || 'No raw output returned.'}\n`;
+                    showToast(`Scan #${jobId} completed (${resData.risk_level} risk).`, "success");
+                } else {
+                    output.innerText += `[+] Scan completed, but detailed results are unavailable.\n`;
+                }
+            } catch (resErr) {
+                output.innerText += `[!] Could not fetch scan result details: ${resErr.message}\n`;
+            }
+        } else if (data.status === 'failed') {
+            badge.className = 'badge-severity badge-critical';
+            badge.innerText = 'Failed';
+            output.innerText += `[-] Scan Failed: ${data.error_message}\n`;
+        } else {
+            output.innerText += `.`;
+            setTimeout(() => pollScan(jobId), 2000);
+        }
+    } catch(e) {
+        badge.className = 'chip';
+        badge.innerText = 'Error';
+    }
+}
+</script>
+{% endblock %}
