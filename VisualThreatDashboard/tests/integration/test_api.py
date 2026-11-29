@@ -31,3 +31,10 @@ def test_authenticated_asset_listing(client, admin_headers):
     res = client.get("/api/v1/assets", headers=admin_headers)
     assert res.status_code == 200
     assert isinstance(res.json(), list)
+
+
+def test_threat_actors_endpoint(client, admin_headers):
+    """Verify the learned-attacker memory endpoint is available and authenticated."""
+    res = client.get("/api/v1/threat-actors", headers=admin_headers)
+    assert res.status_code == 200
+    assert isinstance(res.json(), list)

@@ -59,7 +59,5 @@ class DetectionEngine:
             self.db.add(finding)
             findings_created.append(finding)
 
-        if findings_created:
-            self.db.commit()
-
+        # Caller owns the transaction (e.g. scan persist sets asset_id then commits)
         return findings_created

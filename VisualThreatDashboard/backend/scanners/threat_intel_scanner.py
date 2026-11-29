@@ -19,7 +19,7 @@ class ThreatIntelScanner(BaseScanner):
     async def scan(self, target: str, options: Optional[Dict[str, Any]] = None) -> ScannerOutput:
         start_time = time.time()
         target = sanitize_and_validate_target(target)
-        api_key = settings.VIRUSTOTAL_API_KEY
+        api_key = (options or {}).get("api_key") or settings.VIRUSTOTAL_API_KEY
 
         if not api_key:
             return ScannerOutput(

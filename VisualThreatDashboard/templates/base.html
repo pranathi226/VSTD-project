@@ -4,653 +4,146 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}VSTD SOC{% endblock %} - Defensive Threat Operations</title>
+    <meta name="theme-color" content="#F8F5EF">
+    <meta name="description" content="VSTD — defensive security operations: asset discovery, threat detection, ATT&CK mapping and adaptive attacker memory.">
+    <title>{% block title %}VSTD{% endblock %} · Defensive Threat Operations</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
-    <style>
-        :root {
-            /* Background Surfaces */
-            --bg-base: #030712;
-            --bg-surface: #0b1120;
-            --bg-card: #0f172a;
-            --bg-card-hover: #162036;
-            --bg-glass: rgba(15, 23, 42, 0.75);
-            
-            /* Borders & Highlights */
-            --border-subtle: rgba(56, 189, 248, 0.12);
-            --border-highlight: rgba(56, 189, 248, 0.28);
-            --border-hover: rgba(56, 189, 248, 0.4);
-            
-            /* Typography */
-            --text-primary: #f8fafc;
-            --text-secondary: #cbd5e1;
-            --text-muted: #64748b;
-            
-            /* Brand Cyber Accents */
-            --accent-cyan: #06b6d4;
-            --accent-cyan-light: #38bdf8;
-            --accent-cyan-glow: rgba(6, 182, 212, 0.25);
-            --accent-blue: #0ea5e9;
-            --accent-indigo: #6366f1;
-            
-            /* Alert & Risk System */
-            --risk-critical: #ef4444;
-            --risk-critical-glow: rgba(239, 68, 68, 0.2);
-            --risk-high: #f97316;
-            --risk-high-glow: rgba(249, 115, 22, 0.2);
-            --risk-medium: #f59e0b;
-            --risk-medium-glow: rgba(245, 158, 11, 0.2);
-            --risk-low: #10b981;
-            --risk-low-glow: rgba(16, 185, 129, 0.2);
-            
-            /* Radii & Shadow Design */
-            --radius-sm: 6px;
-            --radius-md: 10px;
-            --radius-lg: 16px;
-            --radius-xl: 22px;
-            
-            --shadow-subtle: 0 4px 20px rgba(0, 0, 0, 0.35);
-            --shadow-elevated: 0 10px 40px rgba(0, 0, 0, 0.55);
-            --shadow-glow: 0 0 25px rgba(6, 182, 212, 0.15);
-            
-            --transition-fast: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        }
+    <link href="/static/css/vstd.css" rel="stylesheet">
 
-        body {
-            background-color: var(--bg-base);
-            color: var(--text-primary);
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            margin: 0;
-            min-height: 100vh;
-            display: flex;
-            overflow-x: hidden;
-            position: relative;
-        }
-
-        /* Ambient Background Mesh Lighting */
-        body::before {
-            content: '';
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: 
-                radial-gradient(circle at 10% 10%, rgba(14, 165, 233, 0.04) 0%, transparent 45%),
-                radial-gradient(circle at 90% 90%, rgba(99, 102, 241, 0.04) 0%, transparent 45%);
-            pointer-events: none;
-            z-index: 0;
-        }
-
-        /* Scrollbar Styling */
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: var(--bg-base); }
-        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 99px; }
-        ::-webkit-scrollbar-thumb:hover { background: var(--accent-cyan); }
-
-        /* Mobile Sidebar Overlay */
-        .sidebar-overlay {
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(3, 7, 18, 0.8);
-            backdrop-filter: blur(8px);
-            z-index: 998;
-            display: none;
-            opacity: 0;
-            transition: opacity 0.3s ease;
-        }
-        .sidebar-overlay.show { display: block; opacity: 1; }
-
-        /* Sidebar Navigation */
-        .sidebar {
-            background: var(--bg-surface);
-            width: 270px;
-            position: fixed;
-            top: 0;
-            left: 0;
-            height: 100vh;
-            border-right: 1px solid var(--border-subtle);
-            z-index: 999;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            box-shadow: 4px 0 30px rgba(0, 0, 0, 0.4);
-        }
-
-        .brand-logo {
-            font-family: 'Outfit', sans-serif;
-            color: var(--accent-cyan-light);
-            font-size: 20px;
-            font-weight: 800;
-            letter-spacing: 0.5px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            border-bottom: 1px solid var(--border-subtle);
-            padding: 22px 24px;
-        }
-
-        .brand-logo-icon {
-            width: 36px;
-            height: 36px;
-            border-radius: var(--radius-md);
-            background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(14, 165, 233, 0.05));
-            border: 1px solid var(--border-highlight);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--accent-cyan-light);
-            font-size: 18px;
-            box-shadow: 0 0 15px var(--accent-cyan-glow);
-        }
-
-        .nav-group-label {
-            font-size: 10.5px;
-            font-weight: 700;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 1.2px;
-            margin: 18px 0 8px 16px;
-        }
-
-        .nav-link-item {
-            color: var(--text-secondary);
-            padding: 10px 16px;
-            border-radius: var(--radius-md);
-            transition: var(--transition-fast);
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            text-decoration: none;
-            font-size: 13.5px;
-            font-weight: 500;
-            position: relative;
-            margin: 0 12px;
-        }
-
-        .nav-link-item i {
-            font-size: 16px;
-            color: var(--text-muted);
-            transition: var(--transition-fast);
-        }
-
-        .nav-link-item:hover {
-            color: var(--text-primary);
-            background: rgba(56, 189, 248, 0.06);
-            transform: translateX(3px);
-        }
-
-        .nav-link-item:hover i {
-            color: var(--accent-cyan-light);
-        }
-
-        .nav-link-item.active {
-            background: linear-gradient(90deg, rgba(6, 182, 212, 0.15) 0%, rgba(6, 182, 212, 0.02) 100%);
-            color: #ffffff;
-            font-weight: 600;
-            border-left: 3px solid var(--accent-cyan);
-            border-top-left-radius: 2px;
-            border-bottom-left-radius: 2px;
-            box-shadow: inset 0 0 12px rgba(6, 182, 212, 0.05);
-        }
-
-        .nav-link-item.active i {
-            color: var(--accent-cyan-light);
-        }
-
-        /* Top Navigation Bar */
-        .main-content {
-            margin-left: 270px;
-            flex-grow: 1;
-            padding: 24px 32px;
-            min-height: 100vh;
-            transition: margin-left 0.3s ease;
-            width: calc(100% - 270px);
-            position: relative;
-            z-index: 1;
-        }
-
-        .navbar-top {
-            background: var(--bg-glass);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-lg);
-            padding: 14px 24px;
-            margin-bottom: 28px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            box-shadow: var(--shadow-subtle);
-        }
-
-        .navbar-title {
-            font-family: 'Outfit', sans-serif;
-            font-weight: 700;
-            font-size: 20px;
-            margin: 0;
-            color: var(--text-primary);
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .sidebar-toggle-btn {
-            display: none;
-            background: transparent;
-            border: 1px solid var(--border-subtle);
-            color: var(--text-primary);
-            border-radius: var(--radius-sm);
-            padding: 6px 10px;
-            font-size: 18px;
-        }
-
-        /* Live Threat Activity Pulse Indicator */
-        .live-pulse-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            background: rgba(16, 185, 129, 0.1);
-            border: 1px solid rgba(16, 185, 129, 0.25);
-            color: #34d399;
-            padding: 6px 14px;
-            border-radius: 99px;
-            font-size: 11.5px;
-            font-weight: 600;
-            letter-spacing: 0.5px;
-        }
-
-        .pulse-dot {
-            width: 8px;
-            height: 8px;
-            background-color: #10b981;
-            border-radius: 50%;
-            box-shadow: 0 0 8px #10b981;
-            animation: pulse-ring 1.8s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
-        }
-
-        @keyframes pulse-ring {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-        }
-
-        /* SOC Card Container System */
-        .soc-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-lg);
-            margin-bottom: 24px;
-            box-shadow: var(--shadow-subtle);
-            transition: var(--transition-fast);
-            overflow: hidden;
-            position: relative;
-        }
-
-        .soc-card::before {
-            content: '';
-            position: absolute;
-            top: 0; left: 0; right: 0;
-            height: 1px;
-            background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.2), transparent);
-        }
-
-        .soc-card:hover {
-            border-color: var(--border-highlight);
-            box-shadow: var(--shadow-elevated);
-        }
-
-        .soc-card-header {
-            border-bottom: 1px solid var(--border-subtle);
-            padding: 18px 24px;
-            font-weight: 600;
-            font-size: 14.5px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            background: rgba(11, 17, 32, 0.4);
-        }
-
-        .soc-card-body {
-            padding: 24px;
-        }
-
-        /* Badges & Severity System */
-        .badge-severity {
-            padding: 4px 10px;
-            border-radius: 99px;
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .badge-critical { background: var(--risk-critical-glow); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
-        .badge-high { background: var(--risk-high-glow); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.35); }
-        .badge-medium { background: var(--risk-medium-glow); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
-        .badge-low { background: var(--risk-low-glow); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
-
-        /* Modern Tables */
-        .table-dark {
-            --bs-table-bg: transparent;
-            --bs-table-hover-bg: rgba(255, 255, 255, 0.02);
-            --bs-table-border-color: var(--border-subtle);
-            color: var(--text-secondary);
-        }
-
-        .table > :not(caption) > * > * {
-            padding: 14px 18px;
-            vertical-align: middle;
-        }
-
-        .table th {
-            font-weight: 600;
-            font-size: 11.5px;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            background: rgba(11, 17, 32, 0.6) !important;
-            border-bottom: 1px solid var(--border-subtle) !important;
-        }
-
-        .table td {
-            font-size: 13.5px;
-            border-bottom: 1px solid rgba(56, 189, 248, 0.06);
-        }
-
-        .mono {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 12.5px;
-        }
-
-        /* Form Inputs & Controls */
-        .form-control, .form-select {
-            background-color: #080d19 !important;
-            border: 1px solid var(--border-subtle) !important;
-            color: var(--text-primary) !important;
-            border-radius: var(--radius-md);
-            padding: 10px 16px;
-            font-size: 13.5px;
-            transition: var(--transition-fast);
-        }
-
-        .form-control:focus, .form-select:focus {
-            border-color: var(--accent-cyan) !important;
-            box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15) !important;
-        }
-
-        .form-control::placeholder {
-            color: var(--text-muted);
-        }
-
-        /* Buttons Design System */
-        .btn-info {
-            background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-blue) 100%);
-            border: none;
-            color: #ffffff !important;
-            font-size: 13.5px;
-            font-weight: 600;
-            padding: 10px 20px;
-            border-radius: var(--radius-md);
-            box-shadow: 0 4px 15px rgba(6, 182, 212, 0.25);
-            transition: var(--transition-fast);
-        }
-
-        .btn-info:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 6px 20px rgba(6, 182, 212, 0.35);
-            background: linear-gradient(135deg, var(--accent-cyan-light) 0%, var(--accent-cyan) 100%);
-        }
-
-        .btn-outline-info {
-            border: 1px solid var(--border-highlight);
-            color: var(--accent-cyan-light);
-            background: rgba(6, 182, 212, 0.04);
-            font-size: 12.5px;
-            font-weight: 500;
-            padding: 7px 14px;
-            border-radius: var(--radius-md);
-            transition: var(--transition-fast);
-        }
-
-        .btn-outline-info:hover {
-            background: rgba(6, 182, 212, 0.12);
-            border-color: var(--accent-cyan-light);
-            color: #ffffff;
-            transform: translateY(-1px);
-        }
-
-        /* Skeleton Loading Keyframe Animations */
-        .skeleton-box {
-            background: linear-gradient(90deg, rgba(255, 255, 255, 0.03) 25%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.03) 75%);
-            background-size: 200% 100%;
-            animation: skeleton-shimmer 1.5s infinite;
-            border-radius: 4px;
-            display: inline-block;
-        }
-
-        @keyframes skeleton-shimmer {
-            0% { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
-        }
-
-        /* Custom Toast Notification System */
-        .toast-container-custom {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            z-index: 9999;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .custom-toast {
-            background: var(--bg-card);
-            border: 1px solid var(--border-highlight);
-            border-left: 4px solid var(--accent-cyan);
-            color: var(--text-primary);
-            padding: 16px 22px;
-            border-radius: var(--radius-md);
-            box-shadow: var(--shadow-elevated);
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            min-width: 320px;
-            transform: translateY(20px);
-            opacity: 0;
-            transition: all 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        }
-
-        .custom-toast.show {
-            transform: translateY(0);
-            opacity: 1;
-        }
-
-        .custom-toast.success { border-left-color: var(--risk-low); }
-        .custom-toast.warning { border-left-color: var(--risk-medium); }
-        .custom-toast.danger { border-left-color: var(--risk-critical); }
-
-        /* Mobile Responsiveness Rules */
-        @media (max-width: 991.98px) {
-            .sidebar {
-                transform: translateX(-100%);
-            }
-            .sidebar.show {
-                transform: translateX(0);
-            }
-            .main-content {
-                margin-left: 0;
-                width: 100%;
-                padding: 16px;
-            }
-            .sidebar-toggle-btn {
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-            }
-        }
-    </style>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script defer src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <script defer src="/static/js/vstd.js"></script>
+    <script>
+        // Safety net: reveal animated content if the interaction layer never boots,
+        // so a failed asset load can never leave the interface blank.
+        window.__vstdRevealFallback = setTimeout(function () {
+            document.querySelectorAll('.reveal').forEach(function (el) {
+                el.classList.add('is-visible');
+            });
+        }, 1600);
+    </script>
     {% block extra_head %}{% endblock %}
 </head>
 
 <body>
-    <!-- Mobile Sidebar Backdrop Overlay -->
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
-    <!-- Sidebar Navigation -->
-    <div class="sidebar" id="sidebarNav">
+    <!-- ── Navigation rail ── -->
+    <aside class="sidebar" id="sidebarNav" aria-label="Primary">
         <div>
             <div class="brand-logo">
-                <div class="brand-logo-icon">
-                    <i class="bi bi-shield-lock-fill"></i>
-                </div>
+                <div class="brand-logo-icon"><i class="bi bi-shield-lock-fill"></i></div>
                 <div>
-                    <div style="line-height: 1.1;">VSTD Platform</div>
-                    <span style="font-size: 10px; font-weight: 500; color: var(--text-muted); font-family: 'Inter', sans-serif;">Defensive Operations</span>
+                    <div class="brand-logo-title">VSTD</div>
+                    <div class="brand-logo-sub">Defensive Operations</div>
                 </div>
             </div>
-            
+
             <div class="nav-group-label">Overview</div>
-            <nav class="nav flex-column gap-1">
+            <nav class="nav flex-column">
                 <a class="nav-link-item {% if request.path == '/dashboard' %}active{% endif %}" href="/dashboard">
-                    <i class="bi bi-grid-1x2-fill"></i> Dashboard
+                    <i class="bi bi-grid-1x2"></i> Dashboard <span class="nav-index">01</span>
                 </a>
             </nav>
 
-            <div class="nav-group-label">Monitor & Intel</div>
-            <nav class="nav flex-column gap-1">
+            <div class="nav-group-label">Monitor &amp; Intel</div>
+            <nav class="nav flex-column">
                 <a class="nav-link-item {% if request.path == '/incidents' %}active{% endif %}" href="/incidents">
-                    <i class="bi bi-exclamation-triangle-fill"></i> Incidents
+                    <i class="bi bi-exclamation-triangle"></i> Incidents <span class="nav-index">02</span>
                 </a>
                 <a class="nav-link-item {% if request.path == '/global-threats' %}active{% endif %}" href="/global-threats">
-                    <i class="bi bi-globe2"></i> Threat Intel
+                    <i class="bi bi-globe2"></i> Threat Intel <span class="nav-index">03</span>
                 </a>
             </nav>
 
             <div class="nav-group-label">Security Controls</div>
-            <nav class="nav flex-column gap-1">
+            <nav class="nav flex-column">
                 <a class="nav-link-item {% if request.path == '/assets' %}active{% endif %}" href="/assets">
-                    <i class="bi bi-cpu-fill"></i> Asset Inventory
+                    <i class="bi bi-hdd-network"></i> Asset Inventory <span class="nav-index">04</span>
                 </a>
                 <a class="nav-link-item {% if request.path == '/vulnerabilities' %}active{% endif %}" href="/vulnerabilities">
-                    <i class="bi bi-bug-fill"></i> Vulnerabilities
+                    <i class="bi bi-bug"></i> Vulnerabilities <span class="nav-index">05</span>
                 </a>
                 <a class="nav-link-item {% if request.path == '/scan-tools' %}active{% endif %}" href="/scan-tools">
-                    <i class="bi bi-radar"></i> Scanner Console
+                    <i class="bi bi-radar"></i> Scanner Console <span class="nav-index">06</span>
                 </a>
             </nav>
 
             <div class="nav-group-label">Administration</div>
-            <nav class="nav flex-column gap-1">
+            <nav class="nav flex-column">
                 <a class="nav-link-item {% if request.path == '/audit' %}active{% endif %}" href="/audit">
-                    <i class="bi bi-journal-code"></i> Audit Logs
+                    <i class="bi bi-journal-text"></i> Audit Logs <span class="nav-index">07</span>
                 </a>
                 <a class="nav-link-item {% if request.path == '/settings' %}active{% endif %}" href="/settings">
-                    <i class="bi bi-gear-fill"></i> Settings
+                    <i class="bi bi-sliders2"></i> Settings <span class="nav-index">08</span>
                 </a>
             </nav>
         </div>
-        
-        <div class="p-3 border-top border-secondary border-opacity-10 fs-8 text-muted">
-            <div class="d-flex align-items-center justify-content-between">
-                <span class="mono" style="font-size: 11px;">v2.0.0-PROD</span>
-                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-20 px-2 py-1" style="font-size: 9.5px;">DEFENSIVE BOUNDARY</span>
-            </div>
-        </div>
-    </div>
 
-    <!-- Main Content Surface -->
-    <div class="main-content">
-        <!-- Top Navigation Bar -->
-        <div class="navbar-top">
+        <div class="sidebar-foot">
+            <span class="ver">v2.0.0</span>
+            <span class="boundary">Defensive boundary</span>
+        </div>
+    </aside>
+
+    <!-- ── Main surface ── -->
+    <main class="main-content">
+        <header class="navbar-top">
             <div class="d-flex align-items-center gap-3">
-                <button class="sidebar-toggle-btn" id="sidebarToggleBtn" aria-label="Toggle Navigation">
+                <button class="sidebar-toggle-btn" id="sidebarToggleBtn" aria-label="Toggle navigation">
                     <i class="bi bi-list"></i>
                 </button>
-                <h5 class="navbar-title">
-                    {% block page_heading %}Security Operations Center{% endblock %}
-                </h5>
+                <div class="d-none d-sm-block">
+                    <div class="navbar-crumb">{% block page_crumb %}Security Operations{% endblock %}</div>
+                    <div class="navbar-title">{% block page_heading %}Operations Center{% endblock %}</div>
+                </div>
             </div>
 
-            <div class="d-flex align-items-center gap-3">
-                <div class="live-pulse-badge d-none d-md-inline-flex">
-                    <span class="pulse-dot"></span>
-                    <span>SOC LIVE MONITOR</span>
-                </div>
+            <div class="d-flex align-items-center gap-2 gap-sm-3">
+                <span class="live-pulse-badge d-none d-md-inline-flex">
+                    <span class="pulse-dot"></span> Live monitor
+                </span>
 
                 {% if user %}
                 <div class="dropdown">
-                    <button class="btn btn-outline-secondary text-light btn-sm dropdown-toggle px-3 border-secondary border-opacity-25" data-bs-toggle="dropdown" style="font-size: 12.5px; font-weight: 500; background: rgba(15, 23, 42, 0.6);">
-                        <i class="bi bi-person-circle me-1 text-info"></i> {{ user.name }} ({{ user.role.value if user.role.value else user.role }})
+                    <button class="user-chip dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="avatar">{{ (user.name or user.email or 'U')[0] }}</span>
+                        <span class="d-none d-md-inline">{{ user.name or user.email }}</span>
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end bg-dark border-secondary mt-2 shadow-lg" style="background-color: var(--bg-card) !important; border: 1px solid var(--border-highlight) !important;">
-                        <li><a class="dropdown-item text-light fs-8 py-2" href="/settings"><i class="bi bi-sliders me-2 text-info"></i> Account Settings</a></li>
-                        <li><hr class="dropdown-divider border-secondary border-opacity-25"></li>
-                        <li><a class="dropdown-item text-danger fs-8 py-2" href="/logout"><i class="bi bi-box-arrow-right me-2"></i> End Session</a></li>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="/settings"><i class="bi bi-sliders2 me-2"></i>Account settings</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="/logout"><i class="bi bi-box-arrow-right me-2"></i>End session</a></li>
                     </ul>
                 </div>
                 {% endif %}
             </div>
-        </div>
+        </header>
+
+        {% block page_hero %}
+        <header class="page-hero reveal">
+            <div class="page-hero-main">
+                {% block page_eyebrow %}{% endblock %}
+                <h1 class="display-1">{{ self.page_heading() }}</h1>
+                {% block page_subtitle %}{% endblock %}
+                {% block page_hero_meta %}{% endblock %}
+            </div>
+            <div class="page-hero-actions">{% block page_hero_actions %}{% endblock %}</div>
+            <div class="page-hero-watermark" aria-hidden="true">{{ self.page_crumb() }}</div>
+        </header>
+        {% endblock %}
 
         {% block content %}{% endblock %}
-    </div>
+    </main>
 
-    <!-- Global Toast Container -->
-    <div id="toastContainer" class="toast-container-custom"></div>
+    <div id="toastContainer" class="toast-container-custom" aria-live="polite"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        // Mobile Navigation Toggle Handling
-        const sidebarNav = document.getElementById('sidebarNav');
-        const sidebarOverlay = document.getElementById('sidebarOverlay');
-        const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
-
-        if (sidebarToggleBtn && sidebarNav && sidebarOverlay) {
-            sidebarToggleBtn.addEventListener('click', () => {
-                sidebarNav.classList.toggle('show');
-                sidebarOverlay.classList.toggle('show');
-            });
-
-            sidebarOverlay.addEventListener('click', () => {
-                sidebarNav.classList.remove('show');
-                sidebarOverlay.classList.remove('show');
-            });
-        }
-
-        // Global Toast Notification System
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toastContainer');
-            if (!container) return;
-
-            const toast = document.createElement('div');
-            toast.className = `custom-toast ${type}`;
-            
-            let icon = 'bi-info-circle-fill text-info';
-            if (type === 'success') icon = 'bi-check-circle-fill text-success';
-            if (type === 'warning') icon = 'bi-exclamation-triangle-fill text-warning';
-            if (type === 'danger') icon = 'bi-x-circle-fill text-danger';
-            
-            toast.innerHTML = `
-                <i class="bi ${icon} fs-5"></i>
-                <div class="fs-8 fw-semibold">${message}</div>
-            `;
-            
-            container.appendChild(toast);
-            
-            setTimeout(() => toast.classList.add('show'), 50);
-            
-            setTimeout(() => {
-                toast.classList.remove('show');
-                setTimeout(() => toast.remove(), 350);
-            }, 4000);
-        }
-    </script>
     {% block extra_scripts %}{% endblock %}
 </body>
 

@@ -33,6 +33,8 @@ class FindingOut(BaseModel):
     evidence: Dict[str, Any]
     remediation: Optional[str] = None
     status: str
+    asset_id: Optional[int] = None
+    scan_result_id: Optional[int] = None
     first_detected: datetime
     last_detected: datetime
     vulnerabilities: List[VulnerabilityOut] = []

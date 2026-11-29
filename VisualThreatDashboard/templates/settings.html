@@ -1,37 +1,49 @@
 {% extends "base.html" %}
 {% block title %}System Settings{% endblock %}
-{% block page_heading %}System Settings & API Registrations{% endblock %}
+{% block page_crumb %}Administration{% endblock %}
+{% block page_heading %}System Settings &amp; API Registrations{% endblock %}
+
+{% block page_eyebrow %}<span class="eyebrow eyebrow--forest">Administration · Configuration</span>{% endblock %}
+{% block page_subtitle %}
+<p class="lead">Register encrypted threat-intelligence credentials and review the platform's active security enforcement defaults.</p>
+{% endblock %}
+{% block page_hero_meta %}
+<div class="page-hero-meta">
+    <div class="m-item">
+        <span class="m-key">Credential storage</span>
+        <span class="m-val">AES-128 Fernet</span>
+    </div>
+    <div class="m-item">
+        <span class="m-key">SSRF mode</span>
+        <span class="m-val">Strict</span>
+    </div>
+</div>
+{% endblock %}
 
 {% block content %}
 <div class="row g-4">
     <!-- Save Key Panel -->
     <div class="col-lg-5">
-        <div class="soc-card h-100">
-            <div class="soc-card-header d-flex align-items-center justify-content-between">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="p-2 rounded-2 bg-amber-500 bg-opacity-10 text-amber-400">
-                        <i class="bi bi-key-fill fs-5"></i>
-                    </div>
-                    <div>
-                        <h6 class="mb-0 text-slate-100 fw-semibold">Configure Encrypted API Key</h6>
-                        <span class="fs-8 text-slate-400">Store external intelligence provider tokens securely</span>
-                    </div>
-                </div>
+        <section class="soc-card reveal h-100">
+            <div class="soc-card-header">
+                <span><i class="bi bi-key me-2"></i>Configure encrypted API key</span>
+                <span class="chip">Encrypted</span>
             </div>
-            <div class="soc-card-body p-4">
+            <div class="soc-card-body">
+                <p class="text-secondary fs-8 mb-4">Store external intelligence provider tokens securely. Keys are never displayed in plaintext.</p>
                 <form id="apiKeyForm">
                     <div class="mb-3">
-                        <label class="form-label text-slate-300 small fw-medium">Key Description / Name</label>
+                        <label class="form-label" for="keyName">Key description / name</label>
                         <div class="input-group">
-                            <span class="input-group-text bg-slate-900 border-slate-800 text-slate-400"><i class="bi bi-tag-fill"></i></span>
-                            <input type="text" id="keyName" class="form-control bg-slate-900 border-slate-800 text-slate-100 fs-7" placeholder="e.g. Production VirusTotal Key" required>
+                            <span class="input-group-text"><i class="bi bi-tag"></i></span>
+                            <input type="text" id="keyName" class="form-control" placeholder="e.g. Production VirusTotal Key" required>
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label text-slate-300 small fw-medium">Service Provider</label>
+                        <label class="form-label" for="keyService">Service provider</label>
                         <div class="input-group">
-                            <span class="input-group-text bg-slate-900 border-slate-800 text-slate-400"><i class="bi bi-diagram-3-fill"></i></span>
-                            <select id="keyService" class="form-select bg-slate-900 border-slate-800 text-slate-100 fs-7">
+                            <span class="input-group-text"><i class="bi bi-diagram-3"></i></span>
+                            <select id="keyService" class="form-select">
                                 <option value="virustotal">VirusTotal v3 API</option>
                                 <option value="shodan">Shodan Intelligence API</option>
                                 <option value="abuseipdb">AbuseIPDB Reputation API</option>
@@ -39,98 +51,84 @@
                         </div>
                     </div>
                     <div class="mb-4">
-                        <label class="form-label text-slate-300 small fw-medium">Secret API Token</label>
+                        <label class="form-label" for="keyValue">Secret API token</label>
                         <div class="input-group">
-                            <span class="input-group-text bg-slate-900 border-slate-800 text-slate-400"><i class="bi bi-shield-lock-fill"></i></span>
-                            <input type="password" id="keyValue" class="form-control bg-slate-900 border-slate-800 text-slate-100 fs-7" placeholder="Paste secret token..." required>
+                            <span class="input-group-text"><i class="bi bi-shield-lock"></i></span>
+                            <input type="password" id="keyValue" class="form-control" placeholder="Paste secret token…" required>
                         </div>
-                        <div class="form-text text-slate-400 fs-8 mt-2 d-flex align-items-center gap-1">
-                            <i class="bi bi-info-circle text-cyan-400"></i>
-                            Keys are encrypted at rest using AES-128-CBC (Fernet) and never displayed in plaintext.
-                        </div>
+                        <div class="form-text mt-2"><i class="bi bi-info-circle text-info me-1"></i>Encrypted at rest using AES-128-CBC (Fernet); never stored or shown in plaintext.</div>
                     </div>
-                    <button type="submit" class="btn btn-warning w-100 fw-semibold text-dark shadow-sm d-flex align-items-center justify-content-center gap-2 py-2">
-                        <i class="bi bi-lock-fill"></i> Encrypt & Save Key
+                    <button type="submit" class="btn btn-accent w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-lock"></i> Encrypt &amp; save key
                     </button>
                 </form>
             </div>
-        </div>
+        </section>
     </div>
 
     <!-- API Key list panel & Security Policies -->
     <div class="col-lg-7">
-        <div class="soc-card mb-4">
-            <div class="soc-card-header d-flex align-items-center justify-content-between">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="p-2 rounded-2 bg-cyan-500 bg-opacity-10 text-cyan-400">
-                        <i class="bi bi-hdd-stack-fill fs-5"></i>
-                    </div>
-                    <div>
-                        <h6 class="mb-0 text-slate-100 fw-semibold">Configured Threat Intelligence Keys</h6>
-                        <span class="fs-8 text-slate-400">Active encrypted credentials registered in Vault</span>
-                    </div>
-                </div>
+        <section class="soc-card reveal mb-4">
+            <div class="soc-card-header">
+                <span><i class="bi bi-hdd-stack me-2"></i>Configured intelligence keys</span>
+                <span class="chip">Vault</span>
             </div>
             <div class="soc-card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-dark table-hover mb-0 align-middle">
+                    <table class="table table-hover mb-0 align-middle">
                         <thead>
-                            <tr class="text-slate-400 fs-8 text-uppercase tracking-wider border-bottom border-slate-800">
+                            <tr>
                                 <th class="ps-4">Description</th>
                                 <th>Service</th>
                                 <th>Masked Key</th>
                                 <th class="pe-4 text-end">Actions</th>
                             </tr>
                         </thead>
-                        <tbody id="keys-table-body" class="border-0">
+                        <tbody id="keys-table-body">
                             <tr>
-                                <td colspan="4" class="text-center text-slate-400 py-4">
-                                    <div class="spinner-border spinner-border-sm text-cyan-400 me-2" role="status"></div>
-                                    Loading configured API integrations...
+                                <td colspan="4">
+                                    <div class="state-block">
+                                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                                        <span>Loading configured API integrations…</span>
+                                    </div>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <div class="soc-card">
-            <div class="soc-card-header d-flex align-items-center gap-2">
-                <div class="p-2 rounded-2 bg-emerald-500 bg-opacity-10 text-emerald-400">
-                    <i class="bi bi-shield-check fs-5"></i>
-                </div>
-                <div>
-                    <h6 class="mb-0 text-slate-100 fw-semibold">Platform Security Policies</h6>
-                    <span class="fs-8 text-slate-400">System enforcement controls & active engine defaults</span>
-                </div>
+        <section class="soc-card reveal">
+            <div class="soc-card-header">
+                <span><i class="bi bi-shield-check me-2"></i>Platform security policies</span>
             </div>
             <div class="soc-card-body p-0">
-                <div class="list-group list-group-flush bg-transparent">
-                    <div class="list-group-item bg-transparent text-slate-300 border-slate-800 d-flex justify-content-between align-items-center py-3 px-4">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex justify-content-between align-items-center py-3 px-4">
                         <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-shield-slash-fill text-emerald-400"></i>
-                            <span class="fs-7">SSRF Protection Mode:</span>
+                            <i class="bi bi-shield-slash text-success"></i>
+                            <span class="fs-7">SSRF protection mode</span>
                         </div>
-                        <span class="badge bg-emerald-500 bg-opacity-10 text-emerald-400 border border-emerald-500 border-opacity-20 px-2.5 py-1.5 rounded-pill fs-8">STRICT (ACTIVE)</span>
+                        <span class="badge-severity badge-low">Strict · active</span>
                     </div>
-                    <div class="list-group-item bg-transparent text-slate-300 border-slate-800 d-flex justify-content-between align-items-center py-3 px-4">
+                    <div class="list-group-item d-flex justify-content-between align-items-center py-3 px-4">
                         <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-lock-fill text-cyan-400"></i>
-                            <span class="fs-7">Failed Login Lockout:</span>
+                            <i class="bi bi-lock text-forest"></i>
+                            <span class="fs-7">Failed login lockout</span>
                         </div>
-                        <span class="badge bg-cyan-500 bg-opacity-10 text-cyan-400 border border-cyan-500 border-opacity-20 px-2.5 py-1.5 rounded-pill fs-8">5 ATTEMPTS</span>
+                        <span class="chip">5 attempts</span>
                     </div>
-                    <div class="list-group-item bg-transparent text-slate-300 border-slate-800 d-flex justify-content-between align-items-center py-3 px-4">
+                    <div class="list-group-item d-flex justify-content-between align-items-center py-3 px-4">
                         <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-database-fill-gear text-indigo-400"></i>
-                            <span class="fs-7">Database Engine:</span>
+                            <i class="bi bi-database-gear text-forest"></i>
+                            <span class="fs-7">Database engine</span>
                         </div>
-                        <span class="badge bg-indigo-500 bg-opacity-10 text-indigo-400 border border-indigo-500 border-opacity-20 px-2.5 py-1.5 rounded-pill fs-8">SQLITE WAL</span>
+                        <span class="chip">SQLite · WAL</span>
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
     </div>
 </div>
 {% endblock %}
@@ -150,9 +148,12 @@ document.addEventListener("DOMContentLoaded", function() {
             if (keys.length === 0) {
                 keysBody.innerHTML = `
                     <tr>
-                        <td colspan="4" class="text-center text-slate-400 py-4">
-                            <i class="bi bi-key fs-2 d-block mb-2 text-slate-500"></i>
-                            No API keys registered yet. Configure Virustotal or Shodan keys.
+                        <td colspan="4">
+                            <div class="empty-state">
+                                <div class="e-art"><i class="bi bi-key"></i></div>
+                                <div class="e-title">No API keys registered</div>
+                                <div class="e-desc">Configure a VirusTotal or Shodan key to enable live external intelligence lookups.</div>
+                            </div>
                         </td>
                     </tr>
                 `;
@@ -160,13 +161,13 @@ document.addEventListener("DOMContentLoaded", function() {
             }
 
             keysBody.innerHTML = keys.map(k => `
-                <tr class="border-bottom border-slate-800">
-                    <td class="ps-4"><span class="fw-medium text-slate-200 fs-7">${k.name}</span></td>
-                    <td><span class="badge bg-slate-800 text-cyan-300 border border-slate-700 fs-9 py-1 px-2.5 text-uppercase font-mono">${k.service}</span></td>
-                    <td><span class="font-mono text-slate-400 fs-8 bg-slate-900 px-2 py-1 rounded border border-slate-800">${k.masked_key}</span></td>
+                <tr>
+                    <td class="ps-4"><span class="fw-semibold fs-7">${k.name}</span></td>
+                    <td><span class="chip mono text-uppercase">${k.service}</span></td>
+                    <td><span class="chip mono">${k.masked_key}</span></td>
                     <td class="pe-4 text-end">
-                        <button class="btn btn-outline-danger btn-sm py-1 px-2 delete-key-btn border-rose-500 border-opacity-30 text-rose-400 fs-8" data-id="${k.id}">
-                            <i class="bi bi-trash3-fill me-1"></i>Delete
+                        <button class="btn btn-sm btn-outline-danger delete-key-btn" data-id="${k.id}">
+                            <i class="bi bi-trash3 me-1"></i>Delete
                         </button>
                     </td>
                 </tr>
@@ -184,7 +185,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         } catch(e) {
             console.error("Keys load error", e);
-            keysBody.innerHTML = `<tr><td colspan="4" class="text-center text-rose-400 py-3 fs-7">Failed to load API keys: ${e.message}</td></tr>`;
+            keysBody.innerHTML = `<tr><td colspan="4"><div class="state-block state-error"><i class="bi bi-exclamation-triangle"></i><span>Failed to load API keys: ${e.message}</span></div></td></tr>`;
         }
     }
 

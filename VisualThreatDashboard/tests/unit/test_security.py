@@ -32,6 +32,14 @@ def test_target_sanitization_invalid():
         sanitize_and_validate_target("invalid_target_string_$$$")
 
 
+def test_cloud_metadata_always_blocked():
+    """Cloud metadata IPs must be rejected even when private targets are allowed in development."""
+    with pytest.raises(ValueError, match="cloud metadata"):
+        sanitize_and_validate_target("169.254.169.254", allow_private_in_dev=True)
+    with pytest.raises(ValueError, match="cloud metadata"):
+        sanitize_and_validate_target("100.100.100.200", allow_private_in_dev=True)
+
+
 def test_crypto_fernet_encryption():
     """Verify API key encryption, decryption, and masking."""
     plain = "vt_api_key_secret_123456789"

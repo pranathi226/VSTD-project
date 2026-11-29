@@ -79,3 +79,42 @@ def admin_headers(admin_user):
     """Return Auth headers for admin user."""
     token = create_access_token({"user_id": admin_user.id, "email": admin_user.email, "role": admin_user.role.value})
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def flask_client(db_session):
+    """
+    Flask frontend test client bound to the isolated in-memory test database.
+
+    The app opens its own sessions via ``SessionLocal``; we swap that factory for
+    a proxy over the shared test session so routes read/write the same isolated
+    database the assertions inspect.
+    """
+    import importlib
+
+    flask_module = importlib.import_module("app")
+
+    class _SharedSession:
+        """Forwards to the shared test session but ignores close()."""
+
+        def __init__(self, session):
+            self._session = session
+
+        def __getattr__(self, name):
+            return getattr(self._session, name)
+
+        def close(self):  # keep the shared session open for assertions
+            pass
+
+    original_factory = flask_module.SessionLocal
+    original_cookie_secure = flask_module.app.config.get("SESSION_COOKIE_SECURE")
+
+    flask_module.SessionLocal = lambda: _SharedSession(db_session)
+    flask_module.app.config.update(TESTING=True, SESSION_COOKIE_SECURE=False)
+
+    try:
+        with flask_module.app.test_client() as client:
+            yield client
+    finally:
+        flask_module.SessionLocal = original_factory
+        flask_module.app.config["SESSION_COOKIE_SECURE"] = original_cookie_secure

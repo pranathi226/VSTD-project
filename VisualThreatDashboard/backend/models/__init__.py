@@ -11,6 +11,8 @@ from .scan import ScanJob, ScanResult, AuthorizedTarget
 from .finding import Finding, Vulnerability, SecurityEvent
 from .incident import Incident, IncidentEvent
 from .threat_intel import ThreatIndicator
+from .threat_feed import ThreatFeedSource
+from .threat_actor import ThreatActor
 from .audit import AuditLog, DetectionRule
 from .api_key import APIKey, Tool
 
@@ -28,6 +30,8 @@ __all__ = [
     "Incident",
     "IncidentEvent",
     "ThreatIndicator",
+    "ThreatFeedSource",
+    "ThreatActor",
     "AuditLog",
     "DetectionRule",
     "APIKey",

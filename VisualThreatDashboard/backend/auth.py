@@ -38,12 +38,44 @@ def validate_password_strength(password: str) -> Tuple[bool, str]:
     return True, "Password is valid."
 
 
+# Explicit, salted KDF for stored credentials. PBKDF2-HMAC-SHA256 with a
+# per-password random salt; the iteration count is encoded into the hash so it
+# can be raised later without invalidating existing rows.
+PASSWORD_HASH_METHOD = "pbkdf2:sha256:600000"
+PASSWORD_SALT_LENGTH = 16
+
+
 def hash_password(password: str) -> str:
-    return generate_password_hash(password)
+    """Return a salted, one-way password digest suitable for persistence."""
+    return generate_password_hash(
+        password,
+        method=PASSWORD_HASH_METHOD,
+        salt_length=PASSWORD_SALT_LENGTH,
+    )
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return check_password_hash(hashed, plain)
+    """Constant-time comparison of a candidate password against a stored digest."""
+    if not hashed:
+        return False
+    try:
+        return check_password_hash(hashed, plain)
+    except (ValueError, TypeError):
+        # Unsupported or corrupted digest — never authenticate on error.
+        return False
+
+
+def _as_utc(value: Optional[datetime]) -> Optional[datetime]:
+    """Normalise a stored datetime to timezone-aware UTC.
+
+    PostgreSQL returns tz-aware values, but SQLite returns naive ones; without
+    normalisation any comparison against an aware ``now`` would raise.
+    """
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 # ── JWT Tokens ──
@@ -101,10 +133,11 @@ def get_current_user(
         raise credentials_exception
 
     # Check account lockout status
-    if user.locked_until and user.locked_until > datetime.now(timezone.utc):
+    locked_until = _as_utc(user.locked_until)
+    if locked_until and locked_until > datetime.now(timezone.utc):
         raise HTTPException(
             status_code=status.HTTP_423_LOCKED,
-            detail=f"Account locked until {user.locked_until.isoformat()}.",
+            detail=f"Account locked until {locked_until.isoformat()}.",
         )
 
     return user
@@ -153,7 +186,8 @@ def login_user_service(data, client_ip: str, db: Session) -> Tuple[bool, str, Op
         return False, "Account is deactivated.", None
 
     # Check lockout
-    if user.locked_until and user.locked_until > now:
+    locked_until = _as_utc(user.locked_until)
+    if locked_until and locked_until > now:
         return False, f"Account locked due to failed attempts. Try again later.", None
 
     if not verify_password(data.password, user.password_hash):

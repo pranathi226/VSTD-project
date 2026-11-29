@@ -22,6 +22,7 @@ from .auth import (
     get_current_user,
     create_access_token,
     hash_password,
+    validate_password_strength,
 )
 from .security import SecurityHeadersMiddleware, check_rate_limit, rate_limiter
 
@@ -33,6 +34,8 @@ from .routers.findings import router as findings_router
 from .routers.incidents import router as incidents_router
 from .routers.events import router as events_router
 from .routers.audit import router as audit_router
+from .routers.threat_actors import router as threat_actors_router
+from .routers.threat_intel import router as threat_intel_router
 
 
 @asynccontextmanager
@@ -57,17 +60,37 @@ async def lifespan(app: FastAPI):
             db.add_all(default_tools)
             db.commit()
 
-        # Seed initial admin user if no users exist
+        # Provision the initial administrator from environment-supplied
+        # credentials. Credentials are NEVER hardcoded in source: either set
+        # INITIAL_ADMIN_EMAIL / INITIAL_ADMIN_PASSWORD, or register the first
+        # account through /register (which is granted the ADMIN role).
         if db.query(User).count() == 0:
-            admin = User(
-                email="admin@threatdashboard.com",
-                name="Security Administrator",
-                password_hash=hash_password("Admin@1234"),
-                role=UserRole.ADMIN,
-            )
-            db.add(admin)
-            db.commit()
-            print("[SEED] Default admin created: admin@threatdashboard.com / Admin@1234")
+            admin_email = settings.INITIAL_ADMIN_EMAIL
+            admin_password = settings.INITIAL_ADMIN_PASSWORD
+
+            if admin_email and admin_password:
+                valid, msg = validate_password_strength(admin_password)
+                if not valid:
+                    print(
+                        f"[SEED] INITIAL_ADMIN_PASSWORD rejected by password policy: {msg}"
+                    )
+                else:
+                    admin = User(
+                        email=admin_email.strip().lower(),
+                        name="Security Administrator",
+                        password_hash=hash_password(admin_password),
+                        role=UserRole.ADMIN,
+                    )
+                    db.add(admin)
+                    db.commit()
+                    # Log only the identifier — never the password.
+                    print(f"[SEED] Initial administrator provisioned: {admin_email}")
+            else:
+                print(
+                    "[SEED] No user accounts exist. Register the first account at "
+                    "/register (granted ADMIN), or set INITIAL_ADMIN_EMAIL and "
+                    "INITIAL_ADMIN_PASSWORD to provision one non-interactively."
+                )
 
     finally:
         db.close()
@@ -176,6 +199,8 @@ app.include_router(findings_router, prefix=v1_prefix)
 app.include_router(incidents_router, prefix=v1_prefix)
 app.include_router(events_router, prefix=v1_prefix)
 app.include_router(audit_router, prefix=v1_prefix)
+app.include_router(threat_actors_router, prefix=v1_prefix)
+app.include_router(threat_intel_router, prefix=v1_prefix)
 
 # Unversioned route compatibility aliases
 app.include_router(scans_router, include_in_schema=False)

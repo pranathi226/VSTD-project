@@ -85,8 +85,11 @@ Access:
 - **FastAPI OpenAPI Docs:** http://localhost:8000/docs
 - **Health Check:** http://localhost:8000/health/ready
 
-Default Credentials:
-- **Admin:** `admin@threatdashboard.com` / `Admin@1234`
+Initial Administrator:
+- No credentials are hardcoded. On first run, either register the first account at
+  http://localhost:5000/register (it is granted the `Admin` role), or provision one
+  non-interactively by setting `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD`
+  (the password must satisfy the password policy) before starting the app.
 
 ---
 

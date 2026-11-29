@@ -7,6 +7,13 @@ from .auth import UserRegister, UserLogin, UserOut, TokenOut, RefreshTokenReques
 from .scan import ScanRequest, ScanJobOut, ScanResultOut, AuthorizedTargetCreate, AuthorizedTargetOut
 from .asset import AssetOut, ServiceOut
 from .finding import FindingOut, VulnerabilityOut, SecurityEventOut
+from .threat_actor import ThreatActorOut
+from .threat_intel import (
+    ThreatIndicatorOut,
+    ThreatFeedSourceOut,
+    ThreatFeedSyncResultOut,
+    ThreatFeedSyncOut,
+)
 from .incident import IncidentCreate, IncidentUpdate, IncidentOut
 from .audit import AuditLogOut, DetectionRuleOut
 from .api_key import APIKeyCreate, APIKeyOut, ToolOut
@@ -32,6 +39,11 @@ __all__ = [
     "FindingOut",
     "VulnerabilityOut",
     "SecurityEventOut",
+    "ThreatActorOut",
+    "ThreatIndicatorOut",
+    "ThreatFeedSourceOut",
+    "ThreatFeedSyncResultOut",
+    "ThreatFeedSyncOut",
     "IncidentCreate",
     "IncidentUpdate",
     "IncidentOut",

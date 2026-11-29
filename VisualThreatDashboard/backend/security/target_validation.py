@@ -84,8 +84,13 @@ def sanitize_and_validate_target(
         ip_str = ""
 
     if is_ip:
+        # Cloud metadata endpoints are always blocked (even in development)
+        if ip_str in _METADATA_IPS:
+            raise ValueError(
+                f"Restricted target: '{target}' is a cloud metadata endpoint."
+            )
         if is_ip_private_or_restricted(ip_str):
-            if not (settings.ENV == "development" and allow_private_in_dev):
+            if not (settings.ENV in ("development", "testing") and allow_private_in_dev):
                 raise ValueError(f"Restricted target: '{target}' is a private or restricted IP address.")
     else:
         # Validate domain format
@@ -100,8 +105,12 @@ def sanitize_and_validate_target(
             raise ValueError(f"DNS resolution failed for domain: '{target}'.")
 
         for r_ip in resolved_ips:
+            if r_ip in _METADATA_IPS:
+                raise ValueError(
+                    f"SSRF Protection: Domain '{target}' resolves to cloud metadata IP ({r_ip})."
+                )
             if is_ip_private_or_restricted(r_ip):
-                if not (settings.ENV == "development" and allow_private_in_dev):
+                if not (settings.ENV in ("development", "testing") and allow_private_in_dev):
                     raise ValueError(
                         f"SSRF Protection: Domain '{target}' resolves to private/restricted IP ({r_ip})."
                     )

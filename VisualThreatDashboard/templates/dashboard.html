@@ -1,120 +1,120 @@
 {% extends "base.html" %}
 {% block title %}SOC Dashboard{% endblock %}
-{% block page_heading %}Security Operations Center Dashboard{% endblock %}
+{% block page_crumb %}Security Operations{% endblock %}
+{% block page_heading %}Security Operations Center{% endblock %}
 
-{% block extra_head %}
-<style>
-    .metric-card {
-        background: var(--bg-card);
-        border: 1px solid var(--border-subtle);
-        border-radius: var(--radius-lg);
-        padding: 20px;
-        position: relative;
-        overflow: hidden;
-        transition: var(--transition-fast);
-        box-shadow: var(--shadow-subtle);
-    }
-    .metric-card:hover {
-        transform: translateY(-2px);
-        border-color: var(--border-highlight);
-        box-shadow: var(--shadow-elevated);
-    }
-    .metric-card-accent-critical { border-left: 4px solid var(--risk-critical) !important; }
-    .metric-card-accent-high { border-left: 4px solid var(--risk-high) !important; }
-    .metric-card-accent-assets { border-left: 4px solid var(--accent-cyan) !important; }
-    .metric-card-accent-posture { border-left: 4px solid var(--risk-low) !important; }
-
-    .stat-icon {
-        width: 44px;
-        height: 44px;
-        border-radius: var(--radius-md);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 20px;
-    }
-    .stat-icon-critical { background: var(--risk-critical-glow); color: #f87171; }
-    .stat-icon-high { background: var(--risk-high-glow); color: #fb923c; }
-    .stat-icon-assets { background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan-light); }
-    .stat-icon-posture { background: var(--risk-low-glow); color: #34d399; }
-</style>
-{% endblock %}
+{% block page_hero %}{% endblock %}
 
 {% block content %}
-<!-- Security metrics quick stats -->
-<div class="row g-3 mb-4">
-    <div class="col-md-3">
-        <div class="metric-card metric-card-accent-critical">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="text-muted small fw-semibold text-uppercase tracking-wider" style="font-size: 11px; letter-spacing: 0.8px;">Critical Vulnerabilities</span>
-                <div class="stat-icon stat-icon-critical"><i class="bi bi-shield-x"></i></div>
-            </div>
-            <div class="d-flex align-items-baseline gap-2">
-                <span class="fs-2 fw-bold text-danger" id="metric-critical">0</span>
-                <span class="text-muted fs-8">Active Threats</span>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="metric-card metric-card-accent-high">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="text-muted small fw-semibold text-uppercase tracking-wider" style="font-size: 11px; letter-spacing: 0.8px;">High Threats</span>
-                <div class="stat-icon stat-icon-high"><i class="bi bi-exclamation-octagon"></i></div>
-            </div>
-            <div class="d-flex align-items-baseline gap-2">
-                <span class="fs-2 fw-bold text-warning" id="metric-high">0</span>
-                <span class="text-muted fs-8">Requires Action</span>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="metric-card metric-card-accent-assets">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="text-muted small fw-semibold text-uppercase tracking-wider" style="font-size: 11px; letter-spacing: 0.8px;">Inventoried Assets</span>
-                <div class="stat-icon stat-icon-assets"><i class="bi bi-hdd-network"></i></div>
-            </div>
-            <div class="d-flex align-items-baseline gap-2">
-                <span class="fs-2 fw-bold text-info" id="metric-assets">0</span>
-                <span class="text-muted fs-8">Monitored Hosts</span>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="metric-card metric-card-accent-posture">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="text-muted small fw-semibold text-uppercase tracking-wider" style="font-size: 11px; letter-spacing: 0.8px;">Security Posture</span>
-                <div class="stat-icon stat-icon-posture"><i class="bi bi-shield-check"></i></div>
-            </div>
-            <div class="d-flex align-items-baseline gap-2">
-                <span class="fs-2 fw-bold text-success" id="metric-score">100/100</span>
-                <span class="text-muted fs-8" id="posture-rating">SECURE</span>
-            </div>
-        </div>
-    </div>
-</div>
+<!-- ── Hero: editorial copy + 3D monitored network ── -->
+<section class="hero-split reveal">
+    <div class="hero-copy">
+        <span class="eyebrow">Live defensive posture</span>
+        <h1 class="display-1">Watch every asset.<br>Learn every attacker.</h1>
+        <p class="lead">
+            A single console for discovery, ATT&amp;CK-mapped detection and adaptive
+            attacker memory. Repeat offenders are recognised and escalated automatically.
+        </p>
 
-<!-- Primary dashboard charts -->
+        <div class="page-hero-meta">
+            <div class="m-item">
+                <span class="m-key">Monitored assets</span>
+                <span class="m-val" id="hero-assets">—</span>
+            </div>
+            <div class="m-item">
+                <span class="m-key">Open incidents</span>
+                <span class="m-val" id="hero-incidents">—</span>
+            </div>
+            <div class="m-item">
+                <span class="m-key">Known attackers</span>
+                <span class="m-val" id="hero-known">—</span>
+            </div>
+            <div class="m-item">
+                <span class="m-key">Posture</span>
+                <span class="m-val" id="hero-posture">—</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="hero-3d" data-hero3d>
+        <canvas class="hero-3d-canvas" aria-hidden="true"></canvas>
+        <div class="hero-3d-shadow"></div>
+        <span class="hero-3d-tag" style="top:18px; left:18px;">Asset mesh</span>
+        <span class="hero-3d-tag" style="top:48%; right:18px;">Detection</span>
+        <span class="hero-3d-tag" style="bottom:58px; left:18px;">Attacker memory</span>
+        <div class="hero-3d-badge"><span class="pulse-dot"></span> Streaming telemetry</div>
+    </div>
+</section>
+
+<!-- ── Bento: metric cards ── -->
+<section class="bento mb-4">
+    <div class="metric-card metric-card-accent-critical span-3 reveal" style="--d:0ms">
+        <div class="d-flex align-items-start justify-content-between mb-3">
+            <span class="m-label">Critical findings</span>
+            <div class="stat-icon stat-icon-critical"><i class="bi bi-shield-x"></i></div>
+        </div>
+        <div class="d-flex align-items-baseline gap-2">
+            <span class="m-value text-danger" id="metric-critical">0</span>
+            <span class="m-sub">active threats</span>
+        </div>
+    </div>
+
+    <div class="metric-card metric-card-accent-high span-3 reveal" style="--d:60ms">
+        <div class="d-flex align-items-start justify-content-between mb-3">
+            <span class="m-label">High findings</span>
+            <div class="stat-icon stat-icon-high"><i class="bi bi-exclamation-octagon"></i></div>
+        </div>
+        <div class="d-flex align-items-baseline gap-2">
+            <span class="m-value text-terracotta" id="metric-high">0</span>
+            <span class="m-sub">requires action</span>
+        </div>
+    </div>
+
+    <div class="metric-card metric-card-accent-assets span-3 reveal" style="--d:120ms">
+        <div class="d-flex align-items-start justify-content-between mb-3">
+            <span class="m-label">Inventoried assets</span>
+            <div class="stat-icon stat-icon-assets"><i class="bi bi-hdd-network"></i></div>
+        </div>
+        <div class="d-flex align-items-baseline gap-2">
+            <span class="m-value text-forest" id="metric-assets">0</span>
+            <span class="m-sub">monitored hosts</span>
+        </div>
+    </div>
+
+    <div class="metric-card metric-card-accent-posture span-3 reveal" style="--d:180ms">
+        <div class="d-flex align-items-start justify-content-between mb-3">
+            <span class="m-label">Security posture</span>
+            <div class="stat-icon stat-icon-posture"><i class="bi bi-shield-check"></i></div>
+        </div>
+        <div class="d-flex align-items-baseline gap-2">
+            <span class="m-value" id="metric-score">100/100</span>
+            <span class="m-sub" id="posture-rating">SECURE</span>
+        </div>
+    </div>
+</section>
+
+<!-- ── Charts ── -->
 <div class="row g-3 mb-4">
     <div class="col-lg-8">
-        <div class="soc-card h-100 mb-0">
+        <div class="soc-card h-100 mb-0 reveal">
             <div class="soc-card-header">
-                <span><i class="bi bi-graph-up text-info me-2"></i>Security Threat Events Timeline</span>
-                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-20 fs-9 py-1.5 px-3 rounded-pill">Real-time Stream</span>
+                <span><i class="bi bi-graph-up me-2"></i>Threat event timeline</span>
+                <span class="live-pulse-badge"><span class="pulse-dot"></span> Real-time</span>
             </div>
             <div class="soc-card-body">
-                <div style="height: 230px; position: relative;">
+                <div style="height: 234px; position: relative;">
                     <canvas id="timelineChart"></canvas>
                 </div>
             </div>
         </div>
     </div>
     <div class="col-lg-4">
-        <div class="soc-card h-100 mb-0">
+        <div class="soc-card h-100 mb-0 reveal" style="--d:80ms">
             <div class="soc-card-header">
-                <span><i class="bi bi-pie-chart-fill text-warning me-2"></i>Severity Distribution</span>
+                <span><i class="bi bi-pie-chart me-2"></i>Severity distribution</span>
             </div>
             <div class="soc-card-body">
-                <div style="height: 230px; position: relative; display: flex; align-items: center; justify-content: center;">
+                <div style="height: 234px; position: relative; display: flex; align-items: center; justify-content: center;">
                     <canvas id="riskPieChart"></canvas>
                 </div>
             </div>
@@ -122,31 +122,66 @@
     </div>
 </div>
 
-<!-- Findings and incidents streams -->
+<!-- ── Live threat feed ── -->
+<div class="soc-card mb-4 reveal">
+    <div class="soc-card-header">
+        <span><i class="bi bi-broadcast me-2"></i>Live threat feed</span>
+        <span id="live-feed-status" class="live-pulse-badge">
+            <span class="pulse-dot"></span> Connecting…
+        </span>
+    </div>
+    <div class="soc-card-body p-0">
+        <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
+            <table class="table table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Detected event</th>
+                        <th>Identifier</th>
+                        <th>Severity</th>
+                        <th>Attacker memory</th>
+                    </tr>
+                </thead>
+                <tbody id="live-feed-body">
+                    <tr id="live-feed-placeholder">
+                        <td colspan="5">
+                            <div class="state-block">
+                                <span class="spinner-border spinner-border-sm" role="status"></span>
+                                Waiting for real-time detections…
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ── Findings + incidents ── -->
 <div class="row g-3">
-    <div class="col-lg-6">
-        <div class="soc-card mb-0">
+    <div class="col-lg-7">
+        <div class="soc-card mb-0 h-100 reveal">
             <div class="soc-card-header">
-                <span><i class="bi bi-bug text-danger me-2"></i>Top Prioritized Security Findings</span>
-                <a href="/vulnerabilities" class="btn btn-outline-info py-1 px-2.5" style="font-size: 11px;">View Inventory</a>
+                <span><i class="bi bi-bug me-2"></i>Top prioritized findings</span>
+                <a href="/vulnerabilities" class="btn btn-outline-info btn-sm">Inventory</a>
             </div>
             <div class="soc-card-body p-0">
-                <div class="table-responsive" style="max-height: 260px; overflow-y: auto;">
-                    <table class="table table-dark table-hover mb-0 align-middle">
+                <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
+                    <table class="table table-hover mb-0 align-middle">
                         <thead>
                             <tr>
                                 <th>Finding</th>
                                 <th>Severity</th>
                                 <th>Category</th>
-                                <th>Risk Score</th>
+                                <th>Risk</th>
                             </tr>
                         </thead>
                         <tbody id="findings-table-body">
                             <tr>
-                                <td colspan="4" class="text-center text-muted py-4">
-                                    <div class="d-flex justify-content-center align-items-center gap-2">
-                                        <div class="spinner-border spinner-border-sm text-info" role="status"></div>
-                                        <span>Loading prioritized findings...</span>
+                                <td colspan="4">
+                                    <div class="state-block">
+                                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                                        Loading prioritized findings…
                                     </div>
                                 </td>
                             </tr>
@@ -157,15 +192,15 @@
         </div>
     </div>
 
-    <div class="col-lg-6">
-        <div class="soc-card mb-0">
+    <div class="col-lg-5">
+        <div class="soc-card mb-0 h-100 reveal" style="--d:80ms">
             <div class="soc-card-header">
-                <span><i class="bi bi-exclamation-triangle text-warning me-2"></i>Active Security Incidents</span>
-                <a href="/incidents" class="btn btn-outline-info py-1 px-2.5" style="font-size: 11px;">Incident Center</a>
+                <span><i class="bi bi-exclamation-triangle me-2"></i>Active incidents</span>
+                <a href="/incidents" class="btn btn-outline-info btn-sm">Incident center</a>
             </div>
             <div class="soc-card-body p-0">
-                <div class="table-responsive" style="max-height: 260px; overflow-y: auto;">
-                    <table class="table table-dark table-hover mb-0 align-middle">
+                <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
+                    <table class="table table-hover mb-0 align-middle">
                         <thead>
                             <tr>
                                 <th>ID</th>
@@ -176,10 +211,10 @@
                         </thead>
                         <tbody id="incidents-table-body">
                             <tr>
-                                <td colspan="4" class="text-center text-muted py-4">
-                                    <div class="d-flex justify-content-center align-items-center gap-2">
-                                        <div class="spinner-border spinner-border-sm text-info" role="status"></div>
-                                        <span>Loading active incidents...</span>
+                                <td colspan="4">
+                                    <div class="state-block">
+                                        <span class="spinner-border spinner-border-sm" role="status"></span>
+                                        Loading active incidents…
                                     </div>
                                 </td>
                             </tr>
@@ -193,198 +228,346 @@
 {% endblock %}
 
 {% block extra_scripts %}
+<script src="/static/js/vstd-hero.js" type="module"></script>
 <script>
-document.addEventListener("DOMContentLoaded", async function() {
-    let timelineChart, riskPieChart;
-    
-    // Initialize default charts with placeholders
-    const ctxTimeline = document.getElementById('timelineChart').getContext('2d');
-    const gradientLine = ctxTimeline.createLinearGradient(0, 0, 0, 200);
-    gradientLine.addColorStop(0, 'rgba(6, 182, 212, 0.35)');
-    gradientLine.addColorStop(1, 'rgba(6, 182, 212, 0.0)');
-
-    timelineChart = new Chart(ctxTimeline, {
-        type: 'line',
-        data: {
-            labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-            datasets: [{
-                label: 'Threat Events',
-                data: [0, 0, 0, 0, 0, 0, 0],
-                borderColor: '#06b6d4',
-                backgroundColor: gradientLine,
-                borderWidth: 2.5,
-                fill: true,
-                tension: 0.4,
-                pointBackgroundColor: '#38bdf8',
-                pointRadius: 3.5
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-                x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 10.5 } } },
-                y: { grid: { color: 'rgba(56, 189, 248, 0.05)' }, ticks: { color: '#64748b', font: { size: 10.5 } }, beginAtZero: true }
-            }
+document.addEventListener("DOMContentLoaded", function () {
+    /* ── Animated counters ─────────────────────────────────────────────── */
+    function animateValue(el, to, suffix) {
+        if (!el) return;
+        var from = parseFloat(String(el.innerText).replace(/[^0-9.]/g, '')) || 0;
+        var start = null, dur = 800;
+        function tick(ts) {
+            if (start === null) start = ts;
+            var p = Math.min((ts - start) / dur, 1);
+            var eased = 1 - Math.pow(1 - p, 3);
+            el.innerText = Math.round(from + (to - from) * eased) + (suffix || '');
+            if (p < 1) requestAnimationFrame(tick);
         }
-    });
+        requestAnimationFrame(tick);
+    }
 
-    const ctxPie = document.getElementById('riskPieChart').getContext('2d');
-    riskPieChart = new Chart(ctxPie, {
-        type: 'doughnut',
-        data: {
-            labels: ['Critical', 'High', 'Medium', 'Low'],
-            datasets: [{
-                data: [0, 0, 0, 0],
-                backgroundColor: ['#ef4444', '#f97316', '#f59e0b', '#10b981'],
-                borderWidth: 0
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { position: 'right', labels: { color: '#cbd5e1', font: { size: 11.5, family: 'Inter' }, padding: 14 } }
+    /* ── Charts ────────────────────────────────────────────────────────── */
+    var gridColor = 'rgba(24, 61, 53, 0.07)';
+    var tickColor = '#8B887E';
+    var timelineChart, riskPieChart;
+
+    if (window.Chart) {
+        Chart.defaults.font.family = "'Manrope', system-ui, sans-serif";
+        Chart.defaults.font.size = 11;
+
+        var ctxTimeline = document.getElementById('timelineChart').getContext('2d');
+        var gradientLine = ctxTimeline.createLinearGradient(0, 0, 0, 220);
+        gradientLine.addColorStop(0, 'rgba(24, 61, 53, 0.22)');
+        gradientLine.addColorStop(1, 'rgba(24, 61, 53, 0.0)');
+
+        timelineChart = new Chart(ctxTimeline, {
+            type: 'line',
+            data: {
+                labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                datasets: [{
+                    label: 'Threat events',
+                    data: [0, 0, 0, 0, 0, 0, 0],
+                    borderColor: '#183D35',
+                    backgroundColor: gradientLine,
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.38,
+                    pointBackgroundColor: '#C87960',
+                    pointBorderColor: '#FFFDF8',
+                    pointBorderWidth: 2,
+                    pointRadius: 3.5
+                }]
             },
-            cutout: '72%'
-        }
-    });
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false }, border: { display: false }, ticks: { color: tickColor } },
+                    y: { grid: { color: gridColor }, border: { display: false }, ticks: { color: tickColor }, beginAtZero: true }
+                }
+            }
+        });
+
+        var ctxPie = document.getElementById('riskPieChart').getContext('2d');
+        riskPieChart = new Chart(ctxPie, {
+            type: 'doughnut',
+            data: {
+                labels: ['Critical', 'High', 'Medium', 'Low'],
+                datasets: [{
+                    data: [0, 0, 0, 0],
+                    backgroundColor: ['#9E3B26', '#C87960', '#A9863B', '#5C7A5E'],
+                    borderColor: '#FFFDF8',
+                    borderWidth: 3,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: '#57564F', font: { size: 11.5 }, padding: 16, usePointStyle: true, pointStyle: 'circle' } }
+                },
+                cutout: '70%'
+            }
+        });
+    }
+
+    function sevBadge(sev) {
+        var s = (sev || 'low').toLowerCase();
+        if (s === 'critical') return '<span class="badge-severity badge-critical">Critical</span>';
+        if (s === 'high') return '<span class="badge-severity badge-high">High</span>';
+        if (s === 'medium') return '<span class="badge-severity badge-medium">Medium</span>';
+        return '<span class="badge-severity badge-low">Low</span>';
+    }
 
     async function loadDashboardData() {
         try {
-            // 1. Fetch Assets
-            const assetsResp = await fetch('/api/v1/assets');
-            const assets = assetsResp.ok ? await assetsResp.json() : [];
-            document.getElementById('metric-assets').innerText = assets.length;
+            var assetsResp = await fetch('/api/v1/assets');
+            var assets = assetsResp.ok ? await assetsResp.json() : [];
+            animateValue(document.getElementById('metric-assets'), assets.length);
+            document.getElementById('hero-assets').innerText = assets.length;
 
-            // 2. Fetch Findings
-            const findingsResp = await fetch('/api/v1/findings');
-            const findings = findingsResp.ok ? await findingsResp.json() : [];
+            var findingsResp = await fetch('/api/v1/findings');
+            var findings = findingsResp.ok ? await findingsResp.json() : [];
 
-            // Calculate Severity Stats
-            let criticalCount = 0;
-            let highCount = 0;
-            let mediumCount = 0;
-            let lowCount = 0;
-
-            findings.forEach(f => {
-                const sev = f.severity.toLowerCase();
+            var criticalCount = 0, highCount = 0, mediumCount = 0, lowCount = 0;
+            findings.forEach(function (f) {
+                var sev = (f.severity || '').toLowerCase();
                 if (sev === 'critical') criticalCount++;
                 else if (sev === 'high') highCount++;
                 else if (sev === 'medium') mediumCount++;
                 else if (sev === 'low') lowCount++;
             });
 
-            document.getElementById('metric-critical').innerText = criticalCount;
-            document.getElementById('metric-high').innerText = highCount;
+            animateValue(document.getElementById('metric-critical'), criticalCount);
+            animateValue(document.getElementById('metric-high'), highCount);
 
-            // Update severity pie chart
-            riskPieChart.data.datasets[0].data = [criticalCount, highCount, mediumCount, lowCount];
-            riskPieChart.update();
+            if (riskPieChart) {
+                riskPieChart.data.datasets[0].data = [criticalCount, highCount, mediumCount, lowCount];
+                riskPieChart.update();
+            }
 
-            // Calculate Posture Score
-            // Base = 100. Deduct: Crit = 15, High = 8, Med = 4, Low = 1. Min = 10
-            let score = 100 - (criticalCount * 15 + highCount * 8 + mediumCount * 4 + lowCount * 1);
+            var score = 100 - (criticalCount * 15 + highCount * 8 + mediumCount * 4 + lowCount * 1);
             score = Math.max(10, score);
-            const scoreEl = document.getElementById('metric-score');
-            scoreEl.innerText = `${score}/100`;
+            var scoreEl = document.getElementById('metric-score');
+            scoreEl.innerText = score + '/100';
 
-            const ratingEl = document.getElementById('posture-rating');
+            var ratingEl = document.getElementById('posture-rating');
+            var heroPosture = document.getElementById('hero-posture');
             if (score >= 90) {
-                scoreEl.className = "fs-2 fw-bold text-success";
-                ratingEl.innerText = "SECURE";
-                ratingEl.className = "badge bg-success bg-opacity-10 text-success border border-success border-opacity-20 py-1 px-2";
+                scoreEl.className = 'm-value text-success';
+                ratingEl.innerText = 'SECURE';
+                if (heroPosture) { heroPosture.innerText = 'Secure'; heroPosture.className = 'm-val text-success'; }
             } else if (score >= 70) {
-                scoreEl.className = "fs-2 fw-bold text-warning";
-                ratingEl.innerText = "WARNING";
-                ratingEl.className = "badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-20 py-1 px-2";
+                scoreEl.className = 'm-value text-warning';
+                ratingEl.innerText = 'WARNING';
+                if (heroPosture) { heroPosture.innerText = 'Warning'; heroPosture.className = 'm-val text-warning'; }
             } else {
-                scoreEl.className = "fs-2 fw-bold text-danger";
-                ratingEl.innerText = "CRITICAL";
-                ratingEl.className = "badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-20 py-1 px-2";
+                scoreEl.className = 'm-value text-danger';
+                ratingEl.innerText = 'CRITICAL';
+                if (heroPosture) { heroPosture.innerText = 'Critical'; heroPosture.className = 'm-val text-danger'; }
             }
 
-            // Populate Findings Table
-            const findingsBody = document.getElementById('findings-table-body');
+            /* Findings table */
+            var findingsBody = document.getElementById('findings-table-body');
             if (findings.length === 0) {
-                findingsBody.innerHTML = `<tr><td colspan="4" class="text-center text-muted py-4"><i class="bi bi-check-circle me-1 text-success"></i> No prioritized findings registered.</td></tr>`;
+                findingsBody.innerHTML = '<tr><td colspan="4"><div class="empty-state"><div class="e-art"><i class="bi bi-check2-circle"></i></div><div class="e-title">No prioritized findings</div><div class="e-desc">Run an authorized scan to populate the finding catalog.</div></div></td></tr>';
             } else {
-                // Sort findings by risk score desc
-                const sortedFindings = [...findings].sort((a, b) => b.risk_score - a.risk_score).slice(0, 5);
-                findingsBody.innerHTML = sortedFindings.map(f => {
-                    let sevBadge = '';
-                    const sev = f.severity.toLowerCase();
-                    if (sev === 'critical') sevBadge = '<span class="badge-severity badge-critical">Critical</span>';
-                    else if (sev === 'high') sevBadge = '<span class="badge-severity badge-high">High</span>';
-                    else if (sev === 'medium') sevBadge = '<span class="badge-severity badge-medium">Medium</span>';
-                    else sevBadge = '<span class="badge-severity badge-low">Low</span>';
-
-                    return `
-                        <tr>
-                            <td><span class="fw-semibold text-light">${f.title}</span></td>
-                            <td>${sevBadge}</td>
-                            <td class="text-secondary fs-8">${f.category}</td>
-                            <td><span class="mono fw-bold text-info">${f.risk_score.toFixed(0)}</span></td>
-                        </tr>
-                    `;
+                var sorted = findings.slice().sort(function (a, b) { return b.risk_score - a.risk_score; }).slice(0, 5);
+                findingsBody.innerHTML = sorted.map(function (f) {
+                    return '<tr>' +
+                        '<td><span class="fw-semibold text-forest">' + f.title + '</span></td>' +
+                        '<td>' + sevBadge(f.severity) + '</td>' +
+                        '<td class="fs-8">' + f.category + '</td>' +
+                        '<td><span class="mono fw-bold text-forest">' + Number(f.risk_score).toFixed(0) + '</span></td>' +
+                        '</tr>';
                 }).join('');
             }
 
-            // 3. Fetch Incidents
-            const incidentsResp = await fetch('/api/v1/incidents');
-            const incidents = incidentsResp.ok ? await incidentsResp.json() : [];
-            const incidentsBody = document.getElementById('incidents-table-body');
+            /* Incidents table */
+            var incidentsResp = await fetch('/api/v1/incidents');
+            var incidents = incidentsResp.ok ? await incidentsResp.json() : [];
+            document.getElementById('hero-incidents').innerText = incidents.length;
+
+            var incidentsBody = document.getElementById('incidents-table-body');
             if (incidents.length === 0) {
-                incidentsBody.innerHTML = `<tr><td colspan="4" class="text-center text-muted py-4"><i class="bi bi-shield-check me-1 text-success"></i> No active incidents logged.</td></tr>`;
+                incidentsBody.innerHTML = '<tr><td colspan="4"><div class="empty-state"><div class="e-art"><i class="bi bi-shield-check"></i></div><div class="e-title">No active incidents</div><div class="e-desc">The platform is currently clear.</div></div></td></tr>';
             } else {
-                incidentsBody.innerHTML = incidents.slice(0, 5).map(inc => {
-                    let sevBadge = '';
-                    const sev = inc.severity.toLowerCase();
-                    if (sev === 'critical') sevBadge = '<span class="badge bg-danger bg-opacity-15 text-danger border border-danger border-opacity-30 fs-9 py-1 px-2">Crit</span>';
-                    else if (sev === 'high') sevBadge = '<span class="badge bg-warning bg-opacity-15 text-warning border border-warning border-opacity-30 fs-9 py-1 px-2">High</span>';
-                    else sevBadge = '<span class="badge bg-info bg-opacity-15 text-info border border-info border-opacity-30 fs-9 py-1 px-2">Med</span>';
-
-                    return `
-                        <tr>
-                            <td class="mono text-muted">INC-${inc.id}</td>
-                            <td><span class="fw-semibold text-light">${inc.title}</span></td>
-                            <td>${sevBadge}</td>
-                            <td><span class="badge bg-secondary bg-opacity-20 text-secondary border border-secondary border-opacity-25 fs-9 py-1 px-2">${inc.status.toUpperCase()}</span></td>
-                        </tr>
-                    `;
+                incidentsBody.innerHTML = incidents.slice(0, 5).map(function (inc) {
+                    return '<tr>' +
+                        '<td class="mono text-muted">INC-' + inc.id + '</td>' +
+                        '<td><span class="fw-semibold text-forest">' + inc.title + '</span></td>' +
+                        '<td>' + sevBadge(inc.severity) + '</td>' +
+                        '<td><span class="status-pill badge-info-q">' + String(inc.status).toUpperCase() + '</span></td>' +
+                        '</tr>';
                 }).join('');
             }
 
-            // 4. Load Timeline Chart Data
-            // We group findings/events by day for the last 7 days
-            const days = [];
-            const counts = [];
-            const today = new Date();
-            for (let i = 6; i >= 0; i--) {
-                const d = new Date(today);
+            /* Known attacker memory */
+            try {
+                var actorsResp = await fetch('/api/v1/threat-actors?known_only=true');
+                if (actorsResp.ok) {
+                    var actors = await actorsResp.json();
+                    animateValue(document.getElementById('hero-known'), actors.length);
+                }
+            } catch (e) { /* optional enrichment */ }
+
+            /* Timeline: findings grouped over the last 7 days */
+            var days = [], counts = [];
+            var today = new Date();
+            for (var i = 6; i >= 0; i--) {
+                var d = new Date(today);
                 d.setDate(today.getDate() - i);
                 days.push(d.toLocaleDateString('en-US', { weekday: 'short' }));
-                
-                // Count events on this day
-                const dateStr = d.toISOString().split('T')[0];
-                const dayCount = findings.filter(f => f.first_detected && f.first_detected.startsWith(dateStr)).length;
-                counts.push(dayCount + (i === 0 ? 1 : 0)); // Adding a base baseline threat visual
+                var dateStr = d.toISOString().split('T')[0];
+                counts.push(findings.filter(function (f) {
+                    return f.first_detected && f.first_detected.startsWith(dateStr);
+                }).length);
             }
-            
-            timelineChart.data.labels = days;
-            timelineChart.data.datasets[0].data = counts;
-            timelineChart.update();
+            if (timelineChart) {
+                timelineChart.data.labels = days;
+                timelineChart.data.datasets[0].data = counts;
+                timelineChart.update();
+            }
 
         } catch (e) {
-            console.error("Dashboard error", e);
-            showToast("Failed to load dashboard metrics.", "danger");
+            console.error('Dashboard error', e);
+            showToast('Failed to load dashboard metrics.', 'danger');
         }
     }
 
-    await loadDashboardData();
-    // Refresh every 30 seconds
+    loadDashboardData();
     setInterval(loadDashboardData, 30000);
+});
+
+/* ── Real-time feed over Socket.IO ─────────────────────────────────────── */
+document.addEventListener("DOMContentLoaded", function () {
+    var feedBody = document.getElementById('live-feed-body');
+    var statusEl = document.getElementById('live-feed-status');
+    if (!feedBody) return;
+
+    /* identifier(lower) -> learned attacker memory, for backfilled rows */
+    var actorMap = null;
+
+    function severityBadge(sev) {
+        sev = (sev || 'low').toLowerCase();
+        if (sev === 'critical') return '<span class="badge-severity badge-critical">Critical</span>';
+        if (sev === 'high') return '<span class="badge-severity badge-high">High</span>';
+        if (sev === 'medium') return '<span class="badge-severity badge-medium">Medium</span>';
+        return '<span class="badge-severity badge-low">Low</span>';
+    }
+
+    function memoryBadge(ev) {
+        var known = ev.is_known_attacker;
+        var count = ev.attack_count;
+        var level = ev.threat_level;
+        if (known === undefined && actorMap) {
+            var a = actorMap[(ev.destination_ip || '').toLowerCase()];
+            if (a) { known = a.is_known_attacker; count = a.attack_count; level = a.threat_level; }
+        }
+        return known
+            ? '<span class="badge-severity badge-critical"><i class="bi bi-person-exclamation"></i> Known ×' + count + ' (' + level + ')</span>'
+            : '<span class="chip">First seen</span>';
+    }
+
+    function prependFeedRow(ev) {
+        var t = ev.timestamp ? new Date(ev.timestamp).toLocaleTimeString() : '--:--:--';
+        var tr = document.createElement('tr');
+        tr.className = 'feed-row-new';
+        tr.innerHTML =
+            '<td class="mono text-muted">' + t + '</td>' +
+            '<td><span class="fw-semibold text-forest">' + (ev.event_type || '-') + '</span>' +
+            '<div class="text-muted" style="font-size:11.5px">' + String(ev.description || '').slice(0, 90) + '</div></td>' +
+            '<td class="mono text-forest">' + (ev.destination_ip || '-') + '</td>' +
+            '<td>' + severityBadge(ev.severity) + '</td>' +
+            '<td>' + memoryBadge(ev) + '</td>';
+        feedBody.insertBefore(tr, feedBody.firstChild);
+    }
+
+    function clearPlaceholder() {
+        var placeholder = document.getElementById('live-feed-placeholder');
+        if (placeholder) placeholder.remove();
+    }
+
+    /* Replaces the endless loading spinner with a real, non-loading state. */
+    function showFeedState(title, msg) {
+        feedBody.innerHTML = '<tr id="live-feed-placeholder"><td colspan="5">' +
+            '<div class="empty-state">' +
+            '<div class="e-art"><i class="bi bi-broadcast"></i></div>' +
+            '<div class="e-title">' + title + '</div>' +
+            '<div class="e-desc">' + msg + '</div></div></td></tr>';
+    }
+
+    /* ── Initial backfill: show recent detections immediately ── */
+    async function backfillFeed() {
+        try {
+            var actorsResp = await fetch('/api/v1/threat-actors');
+            if (actorsResp.ok) {
+                var actors = await actorsResp.json();
+                actorMap = {};
+                actors.forEach(function (a) { actorMap[(a.identifier || '').toLowerCase()] = a; });
+            }
+        } catch (e) { /* attacker-memory enrichment is optional */ }
+
+        try {
+            var resp = await fetch('/api/v1/events?limit=25');
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            var events = await resp.json();
+            if (!Array.isArray(events) || events.length === 0) {
+                showFeedState('No threat events recorded yet',
+                    'The platform is quiet. New detections will stream here in real time.');
+                return;
+            }
+            clearPlaceholder();
+            /* API returns newest first; prepend oldest-first so newest lands on top */
+            events.slice().reverse().forEach(prependFeedRow);
+        } catch (e) {
+            showFeedState('Could not load recent events',
+                'Live detections will still stream in below as they are detected.');
+        }
+    }
+
+    backfillFeed();
+
+    /* ── Real-time stream over Socket.IO ── */
+    if (typeof io === 'undefined') {
+        if (statusEl) statusEl.innerHTML = '<span class="pulse-dot" style="background:var(--sev-critical)"></span> Unavailable';
+        return;
+    }
+
+    var socket = io({ transports: ['websocket', 'polling'] });
+
+    socket.on('connect', function () {
+        if (statusEl) statusEl.innerHTML = '<span class="pulse-dot"></span> Live';
+    });
+    socket.on('disconnect', function () {
+        if (statusEl) statusEl.innerHTML = '<span class="pulse-dot" style="background:var(--sev-critical)"></span> Offline';
+    });
+    socket.on('connect_error', function () {
+        if (statusEl) statusEl.innerHTML = '<span class="pulse-dot" style="background:var(--sev-critical)"></span> Offline';
+    });
+
+    socket.on('threat_feed', function (data) {
+        var events = (data && data.events) || [];
+        if (!events.length) return;
+
+        clearPlaceholder();
+        events.slice().reverse().forEach(prependFeedRow);
+
+        while (feedBody.children.length > 50) feedBody.removeChild(feedBody.lastChild);
+
+        var top = events[events.length - 1];
+        if (top && (top.severity || '').toLowerCase() === 'critical') {
+            showToast('Critical: ' + top.event_type + ' on ' + top.destination_ip, 'danger');
+        }
+    });
+
+    socket.on('incident_feed', function (data) {
+        ((data && data.incidents) || []).forEach(function (inc) {
+            showToast('New incident INC-' + inc.id + ': ' + inc.title, 'warning');
+        });
+    });
 });
 </script>
 {% endblock %}

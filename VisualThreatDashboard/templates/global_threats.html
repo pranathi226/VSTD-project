@@ -1,50 +1,117 @@
 {% extends "base.html" %}
 {% block title %}Threat Intelligence{% endblock %}
+{% block page_crumb %}Monitor &amp; Intel{% endblock %}
 {% block page_heading %}Global Threat Intelligence Feed{% endblock %}
+
+{% block page_eyebrow %}<span class="eyebrow eyebrow--forest">Monitor &amp; Intel · External Reputation</span>{% endblock %}
+{% block page_subtitle %}
+<p class="lead">Query an external indicator against the VirusTotal engine and read the verdict alongside the platform's own detection context.</p>
+{% endblock %}
+{% block page_hero_meta %}
+<div class="page-hero-meta">
+    <div class="m-item">
+        <span class="m-key">Provider</span>
+        <span class="m-val">VirusTotal v3</span>
+    </div>
+    <div class="m-item">
+        <span class="m-key">Indicator types</span>
+        <span class="m-val">IP &amp; Domain</span>
+    </div>
+</div>
+{% endblock %}
 
 {% block content %}
 <div class="row g-4">
     <!-- Left Workspace Control -->
     <div class="col-lg-4">
-        <div class="soc-card mb-0">
+        <section class="soc-card reveal mb-0">
             <div class="soc-card-header">
-                <span><i class="bi bi-search text-info me-2"></i>Indicator Intelligence Lookup</span>
+                <span><i class="bi bi-search me-2"></i>Indicator lookup</span>
             </div>
             <div class="soc-card-body">
                 <form id="intelForm">
                     <div class="mb-4">
-                        <label class="form-label text-secondary small fw-medium">IP Address / Domain Target</label>
+                        <label class="form-label" for="intelTarget">IP address / domain target</label>
                         <div class="input-group mb-2">
-                            <span class="input-group-text bg-dark border-secondary border-opacity-25 text-muted px-3" style="background-color: #080d19 !important;"><i class="bi bi-globe"></i></span>
-                            <input type="text" id="intelTarget" class="form-control" style="border-top-left-radius: 0; border-bottom-left-radius: 0;" placeholder="e.g. 8.8.8.8 or example.com" required>
+                            <span class="input-group-text"><i class="bi bi-globe"></i></span>
+                            <input type="text" id="intelTarget" class="form-control" placeholder="e.g. 8.8.8.8 or example.com" required>
                         </div>
-                        <div class="form-text text-muted fs-8"><i class="bi bi-shield-check text-info me-1"></i> Direct lookup using VirusTotal Threat Intelligence Engine.</div>
+                        <div class="form-text"><i class="bi bi-shield-check text-info me-1"></i>Direct lookup through the VirusTotal threat intelligence engine.</div>
                     </div>
-                    <button type="submit" class="btn btn-info w-100 fw-semibold text-white py-2.5">
-                        <i class="bi bi-globe2 me-1.5"></i> Query Threat Intelligence
+                    <button type="submit" class="btn btn-info w-100 d-inline-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-globe2"></i> Query threat intelligence
                     </button>
                 </form>
             </div>
-        </div>
+        </section>
     </div>
 
     <!-- Right Workspace Results -->
     <div class="col-lg-8">
-        <div class="soc-card mb-0 h-100" style="min-height: 250px;">
+        <section class="soc-card reveal mb-0 h-100" style="min-height: 250px;">
             <div class="soc-card-header">
-                <span><i class="bi bi-shield-check text-success me-2"></i>Threat Verdict & Reputation Analysis</span>
-                <span id="intelStatus" class="badge bg-secondary bg-opacity-20 text-secondary border border-secondary border-opacity-25 py-1.5 px-3">Idle</span>
+                <span><i class="bi bi-shield-check me-2"></i>Threat verdict &amp; reputation analysis</span>
+                <span id="intelStatus" class="chip">Idle</span>
             </div>
             <div class="soc-card-body d-flex flex-column justify-content-center" id="intelResultContainer">
-                <div class="text-center text-muted py-5" id="intelEmptyState">
-                    <i class="bi bi-globe2 fs-2 d-block mb-3 text-secondary"></i>
-                    <div class="fs-8 fw-medium text-secondary">No indicator queried yet.</div>
-                    <span class="fs-9 text-muted">Enter a target domain or IP on the left to pull real-time threat intelligence reputation data.</span>
+                <div class="empty-state" id="intelEmptyState">
+                    <div class="e-art"><i class="bi bi-globe2"></i></div>
+                    <div class="e-title">No indicator queried yet</div>
+                    <div class="e-desc">Enter a target domain or IP on the left to pull real-time threat intelligence reputation data.</div>
                 </div>
             </div>
-        </div>
+        </section>
     </div>
 </div>
+
+<!-- Live external threat-intelligence feed (real-time stream) -->
+<section class="soc-card reveal mt-4 mb-0">
+    <div class="soc-card-header">
+        <span><i class="bi bi-broadcast me-2"></i>Live threat feed — real-time stream</span>
+        <div class="d-flex align-items-center gap-2">
+            <span id="intelFeedLive" class="chip">connecting…</span>
+            <span id="intelFeedCount" class="chip">—</span>
+            <button id="intelSyncBtn" class="btn btn-sm btn-outline-info"><i class="bi bi-arrow-repeat me-1"></i>Sync now</button>
+        </div>
+    </div>
+    <div class="soc-card-body" id="intelFeedWrap">
+        <div class="empty-state" id="intelFeedEmpty">
+            <div class="e-art"><i class="bi bi-broadcast"></i></div>
+            <div class="e-title">Waiting for the first sync cycle…</div>
+            <div class="e-desc">Verified public sources — CISA KEV, abuse.ch Feodo Tracker, IPsum and OpenPhish — are pulled continuously. New indicators stream here in near real-time with full context and source attribution.</div>
+        </div>
+    </div>
+</section>
+
+<!-- External feed source health &amp; payload integrity -->
+<section class="soc-card reveal mt-4 mb-0">
+    <div class="soc-card-header">
+        <span><i class="bi bi-hdd-network me-2"></i>Feed source health &amp; integrity</span>
+        <span id="intelSourcesUpdated" class="chip">—</span>
+    </div>
+    <div class="soc-card-body" id="intelSourcesWrap">
+        <div class="empty-state" id="intelSourcesEmpty">
+            <div class="e-art"><i class="bi bi-hdd-network"></i></div>
+            <div class="e-title">No source status yet</div>
+            <div class="e-desc">Source sync state, latency, accepted/rejected counts and the SHA-256 payload digest appear here once the feed has run.</div>
+        </div>
+    </div>
+</section>
+
+<!-- Local IOC store (populated by the live feed) -->
+<section class="soc-card reveal mt-4 mb-0">
+    <div class="soc-card-header">
+        <span><i class="bi bi-fingerprint me-2"></i>Observed indicators — local IOC store</span>
+        <span id="iocCount" class="chip">—</span>
+    </div>
+    <div class="soc-card-body" id="iocTableWrap">
+        <div class="empty-state" id="iocEmptyState">
+            <div class="e-art"><i class="bi bi-fingerprint"></i></div>
+            <div class="e-title">No indicators recorded yet</div>
+            <div class="e-desc">Indicators of compromise are captured automatically as scans identify activity against your assets.</div>
+        </div>
+    </div>
+</section>
 {% endblock %}
 
 {% block extra_scripts %}
@@ -55,16 +122,311 @@ document.addEventListener("DOMContentLoaded", function() {
     const statusBadge = document.getElementById('intelStatus');
     const container = document.getElementById('intelResultContainer');
 
+    // ---- Local IOC store (populated by the live feed) ----
+    const iocWrap = document.getElementById('iocTableWrap');
+    const iocEmptyState = document.getElementById('iocEmptyState');
+    const iocCount = document.getElementById('iocCount');
+
+    const VERDICT_CLASS = {
+        malicious: 'badge-critical',
+        suspicious: 'badge-medium',
+        harmless: 'badge-low',
+        unknown: 'badge-info',
+    };
+
+    function escapeHtml(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    function renderIocs(list) {
+        if (!Array.isArray(list) || list.length === 0) {
+            iocEmptyState.style.display = '';
+            const stale = iocWrap.querySelector('table');
+            if (stale) stale.remove();
+            if (iocCount) iocCount.innerText = '0';
+            return;
+        }
+        iocEmptyState.style.display = 'none';
+        if (iocCount) iocCount.innerText = list.length + (list.length === 1 ? ' indicator' : ' indicators');
+
+        const rows = list.map(function (ioc) {
+            const cls = VERDICT_CLASS[(ioc.verdict || 'unknown').toLowerCase()] || 'badge-info';
+            const conf = Math.round((ioc.confidence || 0) * 100);
+            const last = ioc.last_updated ? new Date(ioc.last_updated).toLocaleString() : '—';
+            return `
+                <tr>
+                    <td class="mono">${escapeHtml(ioc.indicator_value)}</td>
+                    <td>${escapeHtml((ioc.indicator_type || '').toUpperCase())}</td>
+                    <td><span class="badge-severity ${cls}">${escapeHtml(ioc.verdict || 'unknown')}</span></td>
+                    <td>${conf}%</td>
+                    <td>${escapeHtml(ioc.provider || 'local')}</td>
+                    <td class="text-muted fs-8">${escapeHtml(last)}</td>
+                </tr>`;
+        }).join('');
+
+        iocWrap.innerHTML = `
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Indicator</th><th>Type</th><th>Verdict</th>
+                            <th>Confidence</th><th>Provider</th><th>Last updated</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    async function loadIocs() {
+        try {
+            const resp = await fetch('/api/v1/threat-indicators?limit=100');
+            if (!resp.ok) return;
+            renderIocs(await resp.json());
+        } catch (e) { /* feed may still be warming up */ }
+    }
+
+    loadIocs();
+
+    // ---- Live external threat feed (real-time stream) ----
+    const feedWrap = document.getElementById('intelFeedWrap');
+    const feedEmpty = document.getElementById('intelFeedEmpty');
+    const feedCount = document.getElementById('intelFeedCount');
+    const feedLive = document.getElementById('intelFeedLive');
+    const syncBtn = document.getElementById('intelSyncBtn');
+
+    // ---- Feed source health ----
+    const sourcesWrap = document.getElementById('intelSourcesWrap');
+    const sourcesEmpty = document.getElementById('intelSourcesEmpty');
+    const sourcesUpdated = document.getElementById('intelSourcesUpdated');
+
+    const FEED_MAX = 200;
+    const feedBuffer = [];
+
+    const SEVERITY_CLASS = {
+        critical: 'badge-critical',
+        high: 'badge-critical',
+        medium: 'badge-medium',
+        low: 'badge-low',
+        info: 'badge-info',
+    };
+
+    function severityBadge(sev) {
+        const key = (sev || 'info').toLowerCase();
+        const cls = SEVERITY_CLASS[key] || 'badge-info';
+        return `<span class="badge-severity ${cls}">${escapeHtml(key)}</span>`;
+    }
+
+    function contextSummary(ind) {
+        const c = ind.context || {};
+        const parts = [];
+        if (c.vulnerability) parts.push(c.vulnerability);
+        if (c.vendor) parts.push(c.vendor + (c.product ? ' ' + c.product : ''));
+        if (c.malware) parts.push('malware: ' + c.malware);
+        if (c.blocklist_count != null) parts.push(c.blocklist_count + ' blocklists agree');
+        if (c.host) parts.push(c.host);
+        if (c.as_name) parts.push(c.as_name);
+        if (c.country) parts.push(c.country);
+        return parts.filter(Boolean).join(' · ') || '—';
+    }
+
+    function renderIntelFeed() {
+        if (feedBuffer.length === 0) {
+            feedEmpty.style.display = '';
+            const stale = feedWrap.querySelector('table');
+            if (stale) stale.remove();
+            feedCount.innerText = '0';
+            return;
+        }
+        feedEmpty.style.display = 'none';
+        feedCount.innerText = feedBuffer.length + (feedBuffer.length === 1 ? ' event' : ' events');
+
+        const rows = feedBuffer.map(function (ind) {
+            const conf = Math.round((ind.confidence || 0) * 100);
+            const observed = ind.observed_at
+                ? new Date(ind.observed_at).toLocaleString()
+                : (ind.last_updated ? new Date(ind.last_updated).toLocaleString() : '—');
+            const sources = (ind.sources && ind.sources.length)
+                ? ind.sources.join(', ')
+                : (ind.provider || '—');
+            const ctx = contextSummary(ind);
+            const fullCtx = escapeHtml(JSON.stringify(ind.context || {}));
+            return `
+                <tr>
+                    <td class="mono">${escapeHtml(ind.indicator_value)}</td>
+                    <td>${escapeHtml((ind.indicator_type || '').toUpperCase())}</td>
+                    <td>${severityBadge(ind.severity)}</td>
+                    <td>${escapeHtml(ind.verdict || 'unknown')}</td>
+                    <td>${conf}%</td>
+                    <td>${escapeHtml(sources)}${ind.source_count > 1 ? ` <span class="chip">${ind.source_count}×</span>` : ''}</td>
+                    <td class="text-muted fs-8">${escapeHtml(observed)}</td>
+                    <td class="fs-8" title="${fullCtx}">${escapeHtml(ctx)}</td>
+                </tr>`;
+        }).join('');
+
+        feedWrap.innerHTML = `
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Indicator</th><th>Type</th><th>Severity</th><th>Verdict</th>
+                            <th>Confidence</th><th>Source</th><th>Observed</th><th>Context</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+        `;
+    }
+
+    function pushIntelIndicators(list) {
+        if (!Array.isArray(list) || !list.length) return;
+        // Server emits in creation order; reverse so the newest lands on top.
+        list.slice().reverse().forEach(function (ind) {
+            feedBuffer.unshift(ind);
+        });
+        if (feedBuffer.length > FEED_MAX) feedBuffer.length = FEED_MAX;
+        renderIntelFeed();
+    }
+
+    async function loadIntelFeed() {
+        try {
+            const resp = await fetch('/api/v1/threat-indicators?limit=100');
+            if (!resp.ok) return;
+            const list = await resp.json();
+            if (Array.isArray(list) && list.length) {
+                feedBuffer.length = 0;
+                list.forEach(function (ind) { feedBuffer.push(ind); });
+                renderIntelFeed();
+            }
+        } catch (e) { /* feed may still be warming up */ }
+    }
+
+    function statusChip(status) {
+        const map = { ok: 'badge-low', unchanged: 'badge-info', error: 'badge-critical', pending: 'badge-medium' };
+        const cls = map[(status || '').toLowerCase()] || 'badge-info';
+        return `<span class="badge-severity ${cls}">${escapeHtml(status || 'pending')}</span>`;
+    }
+
+    function renderSources(list) {
+        if (!Array.isArray(list) || list.length === 0) {
+            sourcesEmpty.style.display = '';
+            const stale = sourcesWrap.querySelector('table');
+            if (stale) stale.remove();
+            sourcesUpdated.innerText = '—';
+            return;
+        }
+        sourcesEmpty.style.display = 'none';
+
+        const rows = list.map(function (s) {
+            const lastSync = s.last_sync_at ? new Date(s.last_sync_at).toLocaleString() : 'never';
+            const digest = s.last_payload_sha256 ? s.last_payload_sha256.slice(0, 12) + '…' : '—';
+            const latency = s.last_latency_ms ? Math.round(s.last_latency_ms) + ' ms' : '—';
+            const errs = s.consecutive_errors > 0
+                ? ` <span class="badge-severity badge-critical">${s.consecutive_errors}✕</span>` : '';
+            return `
+                <tr>
+                    <td><span class="mono">${escapeHtml(s.name)}</span><div class="text-muted fs-8">${escapeHtml(s.kind || '')}</div></td>
+                    <td>${statusChip(s.last_status)}${errs}</td>
+                    <td>${s.last_accepted_count}<span class="text-muted fs-8"> / ${s.last_fetched_count}</span></td>
+                    <td>${s.last_rejected_count}</td>
+                    <td class="fs-8">${escapeHtml(latency)}</td>
+                    <td class="text-muted fs-8">${escapeHtml(lastSync)}</td>
+                    <td class="mono fs-8" title="${escapeHtml(s.last_error || '')}">${escapeHtml(digest)}</td>
+                </tr>`;
+        }).join('');
+
+        sourcesWrap.innerHTML = `
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Source</th><th>Status</th><th>Accepted / fetched</th>
+                            <th>Filtered</th><th>Latency</th><th>Last sync</th><th>Payload SHA-256</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+        `;
+        sourcesUpdated.innerText = 'updated ' + new Date().toLocaleTimeString();
+    }
+
+    async function loadSources() {
+        try {
+            const resp = await fetch('/api/v1/threat-indicators/sources');
+            if (!resp.ok) return;
+            renderSources(await resp.json());
+        } catch (e) { /* sources may not be seeded yet */ }
+    }
+
+    if (syncBtn) {
+        syncBtn.addEventListener('click', async function () {
+            syncBtn.disabled = true;
+            const original = syncBtn.innerHTML;
+            syncBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Syncing…';
+            try {
+                const resp = await fetch('/api/v1/threat-indicators/sync', { method: 'POST' });
+                if (!resp.ok) throw new Error('sync failed');
+                const data = await resp.json();
+                if (data.new_indicators === 0) showToast('Feed already up to date.', 'info');
+                await Promise.all([loadIntelFeed(), loadSources()]);
+            } catch (e) {
+                showToast('Manual sync failed.', 'danger');
+            } finally {
+                syncBtn.disabled = false;
+                syncBtn.innerHTML = original;
+            }
+        });
+    }
+
+    loadIntelFeed();
+    loadSources();
+
+    // Live-update when the realtime feed emits a threat event carrying an IOC.
+    if (window.io) {
+        const socket = io({ transports: ['websocket', 'polling'] });
+
+        socket.on('connect', function () {
+            feedLive.innerText = 'live';
+            feedLive.className = 'chip badge-severity badge-low';
+        });
+        socket.on('disconnect', function () {
+            feedLive.innerText = 'offline';
+            feedLive.className = 'chip badge-severity badge-critical';
+        });
+
+        socket.on('threat_feed', function (data) {
+            var events = (data && data.events) || [];
+            if (events.some(function (ev) { return ev && ev.ioc; })) loadIocs();
+        });
+
+        // Newly ingested external indicators — the core real-time stream.
+        socket.on('threat_intel_feed', function (data) {
+            if (data && Array.isArray(data.indicators)) pushIntelIndicators(data.indicators);
+            if (data && Array.isArray(data.sources)) renderSources(data.sources);
+            if (Array.isArray(data && data.indicators) && data.indicators.length) loadIocs();
+        });
+
+        // Heartbeat each cycle even when nothing new arrived, to refresh health.
+        socket.on('threat_intel_status', function (data) {
+            if (data && Array.isArray(data.sources)) renderSources(data.sources);
+        });
+    }
+
     form.addEventListener('submit', async function(e) {
         e.preventDefault();
         const target = targetInput.value.trim();
-        
-        statusBadge.className = 'badge bg-warning bg-opacity-15 text-warning border border-warning border-opacity-30 py-1.5 px-3';
-        statusBadge.innerText = 'Scanning...';
+
+        statusBadge.className = 'badge-severity badge-medium';
+        statusBadge.innerText = 'Scanning';
         container.innerHTML = `
-            <div class="text-center py-5">
-                <div class="spinner-border text-info mb-3" role="status"></div>
-                <div class="text-secondary fs-8">Querying threat intelligence database for "${target}"...</div>
+            <div class="state-block">
+                <span class="spinner-border" role="status"></span>
+                <span>Querying threat intelligence database for &ldquo;${target}&rdquo;…</span>
             </div>
         `;
 
@@ -84,13 +446,13 @@ document.addEventListener("DOMContentLoaded", function() {
             pollScanJob(data.id, target);
 
         } catch(err) {
-            statusBadge.className = 'badge bg-danger bg-opacity-15 text-danger border border-danger border-opacity-30 py-1.5 px-3';
+            statusBadge.className = 'badge-severity badge-critical';
             statusBadge.innerText = 'Error';
             container.innerHTML = `
-                <div class="text-center text-danger py-4">
-                    <i class="bi bi-exclamation-circle fs-3 d-block mb-2"></i>
-                    <div class="fs-8 fw-semibold">Failed to initiate intelligence query:</div>
-                    <div class="text-muted fs-8 mt-1">${err.message}</div>
+                <div class="state-block state-error flex-column text-center">
+                    <i class="bi bi-exclamation-circle fs-3"></i>
+                    <div>Failed to initiate intelligence query</div>
+                    <div class="text-muted fs-8">${err.message}</div>
                 </div>
             `;
             showToast(err.message, "danger");
@@ -103,82 +465,110 @@ document.addEventListener("DOMContentLoaded", function() {
             const data = await resp.json();
 
             if (data.status === 'completed') {
-                statusBadge.className = 'badge bg-success bg-opacity-15 text-success border border-success border-opacity-30 py-1.5 px-3';
+                statusBadge.className = 'badge-severity badge-low';
                 statusBadge.innerText = 'Completed';
-                renderVerdict(target);
+                renderVerdict(jobId, target);
             } else if (data.status === 'failed') {
-                statusBadge.className = 'badge bg-danger bg-opacity-15 text-danger border border-danger border-opacity-30 py-1.5 px-3';
+                statusBadge.className = 'badge-severity badge-critical';
                 statusBadge.innerText = 'Failed';
                 container.innerHTML = `
-                    <div class="text-center text-danger py-4">
-                        <i class="bi bi-shield-x fs-3 d-block mb-2"></i>
-                        <div class="fs-8 fw-semibold">Threat lookup failed:</div>
-                        <div class="text-muted fs-8 mt-1">${data.error_message || 'Unknown scanner error.'}</div>
+                    <div class="state-block state-error flex-column text-center">
+                        <i class="bi bi-shield-x fs-3"></i>
+                        <div>Threat lookup failed</div>
+                        <div class="text-muted fs-8">${data.error_message || 'Unknown scanner error.'}</div>
                     </div>
                 `;
             } else {
                 setTimeout(() => pollScanJob(jobId, target), 1500);
             }
         } catch(e) {
-            statusBadge.className = 'badge bg-secondary bg-opacity-20 text-secondary border border-secondary border-opacity-25 py-1.5 px-3';
+            statusBadge.className = 'chip';
             statusBadge.innerText = 'Error';
         }
     }
 
-    async function renderVerdict(target) {
+    async function renderVerdict(jobId, target) {
         try {
+            const resResp = await fetch(`/api/v1/scans/${jobId}/results`);
+            const scanResult = resResp.ok ? await resResp.json() : null;
+            const parsed = (scanResult && scanResult.parsed_result) || {};
+
+            if (parsed.notice === 'no_api_key') {
+                statusBadge.className = 'badge-severity badge-medium';
+                statusBadge.innerText = 'Key required';
+                container.innerHTML = `
+                    <div class="p-2">
+                        <div class="d-flex align-items-center justify-content-between mb-4 pb-3 border-bottom">
+                            <h6 class="panel-subhead mb-0"><i class="bi bi-key"></i>VirusTotal API key required</h6>
+                            <span class="chip mono">Target: ${target}</span>
+                        </div>
+                        <div class="alert alert-warning mb-0">
+                            <div class="fw-semibold mb-2"><i class="bi bi-exclamation-triangle me-2"></i>No VirusTotal API key configured</div>
+                            <p class="text-secondary mb-3">${scanResult.raw_output || 'Configure a VirusTotal v3 API key in System Settings or .env to query live threat intelligence.'}</p>
+                            <a href="/settings" class="btn btn-sm btn-outline-info"><i class="bi bi-gear me-1"></i> Configure API key in Settings</a>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
             const resp = await fetch('/api/v1/findings');
-            const findings = await resp.json();
-            
-            const vtFindings = findings.filter(f => f.evidence && (f.evidence.domain === target || f.evidence.ip === target || (f.description && f.description.includes(target))));
-            
+            const findings = resp.ok ? await resp.json() : [];
+
+            const vtFindings = findings.filter(f => f.category === 'Threat Intelligence' && f.description && f.description.includes(target));
+
             let verdict = 'CLEAN';
             let verdictClass = 'text-success';
-            let alertClass = 'bg-success bg-opacity-10 border-success border-opacity-25';
-            let description = `No malicious engines flagged the target "${target}" in threat repositories.`;
-            let evidenceMarkup = `<div class="text-muted fs-8"><i class="bi bi-check-circle text-success me-1"></i> Verified clean reputation status across global feeds.</div>`;
+            let alertClass = 'alert-success';
+            let description = `No malicious engines flagged the target "${target}" in VirusTotal repositories.`;
+            let evidenceMarkup = `
+                <table class="table table-sm table-borderless mb-0 fs-8">
+                    <tr><td class="text-muted py-1">Harmless engines</td><td class="py-1 text-success fw-medium">${parsed.harmless ?? 0}</td></tr>
+                    <tr><td class="text-muted py-1">Undetected</td><td class="py-1 fw-medium">${parsed.undetected ?? 0}</td></tr>
+                    <tr><td class="text-muted py-1">Malicious / suspicious</td><td class="py-1 fw-medium">${parsed.malicious ?? 0} / ${parsed.suspicious ?? 0}</td></tr>
+                </table>
+            `;
 
             if (vtFindings.length > 0) {
                 const f = vtFindings[0];
                 verdict = f.severity.toUpperCase();
                 verdictClass = 'text-danger';
-                alertClass = 'bg-danger bg-opacity-10 border-danger border-opacity-25';
+                alertClass = 'alert-danger';
                 description = f.description;
                 evidenceMarkup = `
-                    <table class="table table-sm table-borderless text-muted mb-0 fs-8">
-                        <tr><td class="py-1">MITRE Tactic:</td><td class="py-1 text-light fw-medium">${f.mitre_tactic || 'Reconnaissance'}</td></tr>
-                        <tr><td class="py-1">Confidence:</td><td class="py-1 text-light fw-medium">${f.confidence}</td></tr>
-                        <tr><td class="py-1">Remediation:</td><td class="py-1 text-light fw-medium">${f.remediation}</td></tr>
+                    <table class="table table-sm table-borderless mb-0 fs-8">
+                        <tr><td class="text-muted py-1">MITRE tactic</td><td class="py-1 fw-medium">${f.mitre_tactic || 'Reconnaissance'}</td></tr>
+                        <tr><td class="text-muted py-1">Confidence</td><td class="py-1 fw-medium">${f.confidence}</td></tr>
+                        <tr><td class="text-muted py-1">Remediation</td><td class="py-1 fw-medium">${f.remediation}</td></tr>
                     </table>
                 `;
             }
 
             container.innerHTML = `
                 <div class="p-2">
-                    <div class="d-flex align-items-center justify-content-between mb-4 pb-2 border-bottom border-secondary border-opacity-25">
-                        <h6 class="text-info fw-bold mb-0" style="font-size: 14px;"><i class="bi bi-activity me-1.5"></i> Target Reputation Report</h6>
-                        <span class="mono fw-semibold text-light px-3 py-1 rounded-pill border border-secondary border-opacity-30" style="font-size: 11.5px; background: rgba(15, 23, 42, 0.8);">Target: ${target}</span>
+                    <div class="d-flex align-items-center justify-content-between mb-4 pb-3 border-bottom">
+                        <h6 class="panel-subhead mb-0"><i class="bi bi-activity"></i>Target reputation report</h6>
+                        <span class="chip mono">Target: ${target}</span>
                     </div>
                     <div class="row g-4 align-items-center">
-                        <div class="col-md-5 border-end border-secondary border-opacity-25">
+                        <div class="col-md-5">
                             <div class="text-center py-4 rounded-3 border ${alertClass}">
-                                <div class="text-muted small fw-semibold text-uppercase tracking-wider" style="font-size: 10.5px; letter-spacing: 0.8px;">Verdict Result</div>
-                                <div class="fs-2 fw-bold ${verdictClass} mt-1">${verdict}</div>
+                                <div class="text-uppercase tracking-wider fs-9">Verdict result</div>
+                                <div class="display-3 ${verdictClass} mt-1">${verdict}</div>
                             </div>
                         </div>
-                        <div class="col-md-7 px-4">
-                            <h6 class="text-light fw-bold mb-2" style="font-size: 13px;">Reputation Summary</h6>
-                            <p class="text-secondary fs-8 mb-3" style="line-height: 1.6;">${description}</p>
+                        <div class="col-md-7">
+                            <h6 class="panel-subhead"><i class="bi bi-list-check"></i>Reputation summary</h6>
+                            <p class="text-secondary fs-8 mb-3">${description}</p>
                             ${evidenceMarkup}
                         </div>
                     </div>
                 </div>
             `;
         } catch(e) {
-            container.innerHTML = `<div class="text-muted text-center fs-8">Verdict loaded but could not parse.</div>`;
+            container.innerHTML = `<div class="text-muted text-center fs-8">Verdict loaded but could not be parsed.</div>`;
         }
     }
 });
 </script>
 {% endblock %}
-

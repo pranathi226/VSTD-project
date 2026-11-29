@@ -79,6 +79,20 @@ class BaseConfig:
         if o.strip()
     ]
 
+    # ── Session & Transport Security ──
+    # Ensures the auth session cookie is only ever sent over HTTPS.
+    SESSION_COOKIE_SECURE: bool = (
+        os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
+    )
+    # Redirect any non-TLS request to HTTPS (honours X-Forwarded-Proto behind a proxy).
+    FORCE_HTTPS: bool = os.getenv("FORCE_HTTPS", "false").lower() == "true"
+
+    # ── Initial Administrator Bootstrap ──
+    # Credentials are NEVER hardcoded: provision the first administrator from
+    # these environment variables, or register the first account via /register.
+    INITIAL_ADMIN_EMAIL: Optional[str] = os.getenv("INITIAL_ADMIN_EMAIL") or None
+    INITIAL_ADMIN_PASSWORD: Optional[str] = os.getenv("INITIAL_ADMIN_PASSWORD") or None
+
     # ── Rate Limiting ──
     RATE_LIMIT_LOGIN: int = int(os.getenv("RATE_LIMIT_LOGIN", "5"))  # per minute
     RATE_LIMIT_API: int = int(os.getenv("RATE_LIMIT_API", "60"))  # per minute
@@ -101,6 +115,46 @@ class BaseConfig:
 
     # ── External APIs ──
     VIRUSTOTAL_API_KEY: str = os.getenv("VIRUSTOTAL_API_KEY", "")
+
+    # ── Live Threat Intelligence Feed ──
+    # Continuously pulls verified public threat-intelligence sources.
+    THREAT_FEED_ENABLED: bool = (
+        os.getenv("THREAT_FEED_ENABLED", "true").lower() == "true"
+    )
+    # Seconds between full polling cycles of every enabled source.
+    THREAT_FEED_INTERVAL_SECONDS: int = int(
+        os.getenv("THREAT_FEED_INTERVAL_SECONDS", "300")
+    )
+    # Per-request timeout, in seconds, for every upstream feed fetch.
+    THREAT_FEED_TIMEOUT_SECONDS: float = float(
+        os.getenv("THREAT_FEED_TIMEOUT_SECONDS", "20")
+    )
+    # Comma-separated source names to enable (default: all verified sources).
+    THREAT_FEED_SOURCES: list[str] = [
+        s.strip()
+        for s in os.getenv(
+            "THREAT_FEED_SOURCES",
+            "cisa-kev,feodo,ipsum,openphish",
+        ).split(",")
+        if s.strip()
+    ]
+    # Drop indicators whose computed confidence is below this floor.
+    THREAT_FEED_MIN_CONFIDENCE: float = float(
+        os.getenv("THREAT_FEED_MIN_CONFIDENCE", "0.40")
+    )
+    # Aggregated feeds (e.g. IPsum): minimum number of contributing blocklists
+    # before an indicator is trusted — the primary false-positive filter.
+    THREAT_FEED_MIN_SOURCES: int = int(os.getenv("THREAT_FEED_MIN_SOURCES", "2"))
+    # Comma-separated indicator values explicitly trusted and never ingested.
+    THREAT_FEED_ALLOWLIST: list[str] = [
+        a.strip().lower()
+        for a in os.getenv("THREAT_FEED_ALLOWLIST", "").split(",")
+        if a.strip()
+    ]
+    # Perform one full sync immediately at startup so the feed is never empty.
+    THREAT_FEED_SYNC_ON_START: bool = (
+        os.getenv("THREAT_FEED_SYNC_ON_START", "true").lower() == "true"
+    )
 
     # ── Logging ──
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
@@ -164,6 +218,8 @@ class TestingConfig(BaseConfig):
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 5
     RATE_LIMIT_LOGIN: int = 100
     RATE_LIMIT_API: int = 1000
+    SESSION_COOKIE_SECURE: bool = False
+    FORCE_HTTPS: bool = False
 
 
 class ProductionConfig(BaseConfig):
@@ -171,6 +227,8 @@ class ProductionConfig(BaseConfig):
     ENV: str = "production"
     DEBUG: bool = False
     LOG_LEVEL: str = "WARNING"
+    SESSION_COOKIE_SECURE: bool = True
+    FORCE_HTTPS: bool = True
 
 
 # ── Config factory ──
