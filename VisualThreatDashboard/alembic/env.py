@@ -28,7 +28,17 @@ if config.config_file_name is not None:
 
 # Import models so Alembic can auto-generate migrations
 from backend.database import Base
-from backend.models import User, ScanResult, APIKey, Tool  # noqa: F401
+from backend.models import (  # noqa: F401
+    User,
+    ScanResult,
+    APIKey,
+    Tool,
+    ScannedURL,
+    URLScan,
+    ScanToolResult,
+    ScanVulnerability,
+    GeneratedReport,
+)
 
 target_metadata = Base.metadata
 

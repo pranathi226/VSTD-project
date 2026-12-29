@@ -15,6 +15,14 @@ from .threat_feed import ThreatFeedSource
 from .threat_actor import ThreatActor
 from .audit import AuditLog, DetectionRule
 from .api_key import APIKey, Tool
+from .network_scan import NetworkScanRun
+from .url_security import (
+    ScannedURL,
+    URLScan,
+    ScanToolResult,
+    ScanVulnerability,
+    GeneratedReport,
+)
 
 __all__ = [
     "User",
@@ -36,4 +44,10 @@ __all__ = [
     "DetectionRule",
     "APIKey",
     "Tool",
+    "NetworkScanRun",
+    "ScannedURL",
+    "URLScan",
+    "ScanToolResult",
+    "ScanVulnerability",
+    "GeneratedReport",
 ]

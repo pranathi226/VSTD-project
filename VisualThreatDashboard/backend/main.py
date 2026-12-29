@@ -36,6 +36,9 @@ from .routers.events import router as events_router
 from .routers.audit import router as audit_router
 from .routers.threat_actors import router as threat_actors_router
 from .routers.threat_intel import router as threat_intel_router
+from .routers.url_scans import router as url_scans_router
+from .routers.network_scans import router as network_scans_router
+from .services import scan_orchestrator
 
 
 @asynccontextmanager
@@ -95,7 +98,19 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
 
+    # Resume any scans that were queued or interrupted by a previous process.
+    resumed = scan_orchestrator.resume_pending_scans()
+    if resumed:
+        print(f"[SCAN] Resumed {resumed} pending URL scan(s).")
+
+    # Start the authorized network-scan worker (inert unless explicitly enabled
+    # with a configured target scope; always a no-op under testing).
+    from .workers.network_scan_worker import network_scan_worker
+    network_scan_worker.start()
+
     yield
+
+    await network_scan_worker.stop()
 
 
 app = FastAPI(
@@ -201,6 +216,8 @@ app.include_router(events_router, prefix=v1_prefix)
 app.include_router(audit_router, prefix=v1_prefix)
 app.include_router(threat_actors_router, prefix=v1_prefix)
 app.include_router(threat_intel_router, prefix=v1_prefix)
+app.include_router(url_scans_router, prefix=v1_prefix)
+app.include_router(network_scans_router, prefix=v1_prefix)
 
 # Unversioned route compatibility aliases
 app.include_router(scans_router, include_in_schema=False)

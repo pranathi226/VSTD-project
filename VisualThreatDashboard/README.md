@@ -124,6 +124,7 @@ Initial Administrator:
 - [THREAT_MODEL.md](THREAT_MODEL.md) — Comprehensive threat model
 - [API.md](API.md) — Versioned REST API documentation
 - [SCANNERS.md](SCANNERS.md) — Scanner engine guide
+- [URL_SCANNER.md](URL_SCANNER.md) — Advanced Multi-Tool URL Security Scanner (install, API, deploy, test results)
 - [DETECTION_RULES.md](DETECTION_RULES.md) — Built-in threat detection rules
 - [DEPLOYMENT.md](DEPLOYMENT.md) — Production deployment instructions
 - [DEVELOPMENT.md](DEVELOPMENT.md) — Developer setup and testing guide

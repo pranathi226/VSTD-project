@@ -1,0 +1,33 @@
+{% extends "security/base.html" %}
+{% set active = 'reports' %}
+{% block title %}Report Downloads{% endblock %}
+{% block page_key %}reports{% endblock %}
+{% block crumb %}URL Security Scanner{% endblock %}
+{% block heading %}Report Downloads{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-head"><div><div class="card-title">Look up a scan's reports</div>
+        <div class="card-sub">Enter a scan ID to retrieve its stored PDF / JSON / HTML artifacts.</div></div></div>
+    <form id="rdLookup" class="filters" autocomplete="off">
+        <div class="field"><label>Scan ID</label><input class="input" id="rdScanId" type="number" min="1" placeholder="e.g. 12"></div>
+        <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Load reports</button>
+    </form>
+    <div class="table-wrap mt-2">
+        <table class="tbl">
+            <thead><tr><th>Scan</th><th>Format</th><th>Size</th><th>Generated</th><th>Action</th></tr></thead>
+            <tbody id="rdLookupBody"><tr><td colspan="5" class="tbl-empty">Enter a scan ID above.</td></tr></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card mt-2">
+    <div class="card-title mb-2">Latest generated reports</div>
+    <div class="table-wrap">
+        <table class="tbl">
+            <thead><tr><th>Scan</th><th>Format</th><th>Size</th><th>Generated</th><th>Action</th></tr></thead>
+            <tbody id="rdBody"><tr><td colspan="5" class="tbl-empty">Loading…</td></tr></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

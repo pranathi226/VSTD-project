@@ -1,0 +1,44 @@
+{% extends "security/base.html" %}
+{% set active = 'history' %}
+{% block title %}Scan History{% endblock %}
+{% block page_key %}history{% endblock %}
+{% block crumb %}URL Security Scanner{% endblock %}
+{% block heading %}Scan History{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="flex-between wrap">
+        <div class="filters">
+            <div class="field"><label>Status</label>
+                <select class="input" id="hStatus">
+                    <option value="">All</option>
+                    <option value="queued">Queued</option>
+                    <option value="running">Running</option>
+                    <option value="completed">Completed</option>
+                    <option value="completed_with_errors">Completed with errors</option>
+                    <option value="failed">Failed</option>
+                    <option value="cancelled">Cancelled</option>
+                </select></div>
+            <div class="field"><label>Scan type</label>
+                <select class="input" id="hType">
+                    <option value="">All</option>
+                    <option value="passive">Passive</option>
+                    <option value="active">Active</option>
+                </select></div>
+        </div>
+        <a class="btn btn-primary" href="/security/new-scan"><i class="bi bi-plus-square"></i> New scan</a>
+    </div>
+</div>
+
+<div class="card mt-2">
+    <div class="table-wrap">
+        <table class="tbl">
+            <thead><tr>
+                <th>Scan</th><th>Target</th><th>Type</th><th>Status</th><th>Findings</th>
+                <th>Crit</th><th>High</th><th>Med</th><th>Risk</th><th>Grade</th><th>When</th><th>Duration</th><th>Reports</th>
+            </tr></thead>
+            <tbody id="historyBody"><tr><td colspan="13" class="tbl-empty">Loading…</td></tr></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

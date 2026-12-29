@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{# URL Scanner pages reuse the platform shell (sidebar, topbar, editorial hero)
+   so they are visually identical to the rest of the console. #}
+
+{% block extra_head %}
+<link href="/static/css/vstd_security.css" rel="stylesheet">
+{% endblock %}
+
+{% block body_attrs %} data-page="{% block page_key %}dashboard{% endblock %}"{% endblock %}
+
+{% block page_crumb %}URL Security Scanner{% endblock %}
+{% block page_heading %}{% block heading %}Security Dashboard{% endblock %}{% endblock %}
+
+{% block page_eyebrow %}<span class="eyebrow">URL Security Scanner</span>{% endblock %}
+{% block page_subtitle %}
+<p class="lead">{% block subtitle %}Multi-engine assessment of a single target — passive discovery by default, with active checks gated by authorisation.{% endblock %}</p>
+{% endblock %}
+
+{% block page_hero %}
+{{ super() }}
+{% include "security/_subnav.html" %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/vstd_security.js"></script>
+{% endblock %}

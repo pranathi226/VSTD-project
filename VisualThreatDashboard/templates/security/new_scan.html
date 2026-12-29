@@ -1,0 +1,56 @@
+{% extends "security/base.html" %}
+{% set active = 'new_scan' %}
+{% block title %}New URL Scan{% endblock %}
+{% block page_key %}new_scan{% endblock %}
+{% block crumb %}URL Security Scanner{% endblock %}
+{% block heading %}New URL Scan{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <div class="card">
+        <div class="card-head"><div><div class="card-title">Submit a target</div>
+            <div class="card-sub">The URL is validated &amp; normalised, then queued for the selected engines.</div></div></div>
+
+        <form id="scanForm" autocomplete="off">
+            <div class="field">
+                <label for="scanUrl">Target URL</label>
+                <input class="input" id="scanUrl" name="url" type="text" placeholder="https://example.com" required>
+                <div class="hint">Only http/https URLs are accepted. Private, loopback and metadata addresses are rejected.</div>
+            </div>
+
+            <div class="form-row">
+                <div class="field">
+                    <label for="scanType">Scan type</label>
+                    <select class="input" id="scanType">
+                        <option value="passive">Passive (default, non-intrusive)</option>
+                        <option value="active">Active (requires authorisation)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Acknowledgement</label>
+                    <div id="authWrap" style="display:none">
+                        <label class="check"><input type="checkbox" id="scanAuthorized">
+                            <span>I confirm I have explicit written authorisation to actively test this target.</span></label>
+                    </div>
+                    <div class="hint" id="authIdle">Active scanning is gated by server policy and an allowlist.</div>
+                </div>
+            </div>
+
+            <button class="btn btn-primary mt-1" id="scanSubmit" type="submit"><i class="bi bi-radar"></i> Launch scan</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-head"><div><div class="card-title">Engines to run</div>
+            <div class="card-sub">Uncheck to exclude. Engines that are not installed are reported as “not executed”.</div></div></div>
+        <div id="toolChecks" class="pill-row" style="gap:14px"><span class="muted">Loading engines…</span></div>
+
+        <div class="card mt-2" style="box-shadow:none;background:var(--bg-2)">
+            <div class="card-title">Policy notice</div>
+            <p class="muted mt-1">Active engines (Nmap, Nuclei, ZAP, Wapiti, Nikto) only run when active scanning is
+                enabled server-side, an allowlist matches the domain and authorisation is acknowledged. No destructive,
+                denial-of-service or brute-force tests are ever performed.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "security/base.html" %}
+{% set active = 'profile' %}
+{% block title %}Profile &amp; Settings{% endblock %}
+{% block page_key %}profile{% endblock %}
+{% block crumb %}URL Security Scanner{% endblock %}
+{% block heading %}Profile &amp; Settings{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <div class="card">
+        <div class="card-head"><div class="card-title">Account</div></div>
+        <div class="flex mb-2">
+            <span class="sec-avatar" style="width:52px;height:52px;font-size:20px">{{ (user.name or user.email or 'U')[0] | upper }}</span>
+            <div>
+                <div style="font-size:16px;font-weight:600">{{ user.name or '—' }}</div>
+                <div class="muted">{{ user.email }}</div>
+            </div>
+        </div>
+        <div class="flex-between" style="padding:6px 0;border-bottom:1px solid var(--line)">
+            <span class="muted">Role</span><span class="badge badge-ok">{{ user.role.value }}</span></div>
+        <div class="flex-between" style="padding:6px 0;border-bottom:1px solid var(--line)">
+            <span class="muted">Account status</span><span>{{ 'active' if user.is_active else 'disabled' }}</span></div>
+        <div class="flex-between" style="padding:6px 0">
+            <span class="muted">Last login</span><span class="mono">{{ user.last_login or '—' }}</span></div>
+        <a class="btn mt-2" href="/settings"><i class="bi bi-sliders2"></i> Platform settings</a>
+    </div>
+
+    <div class="card">
+        <div class="card-head"><div class="card-title">My scanning posture</div></div>
+        <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">URLs</div><div class="kpi-value" id="pfUrls">—</div></div>
+            <div class="kpi"><div class="kpi-label">Scans</div><div class="kpi-value" id="pfScans">—</div></div>
+            <div class="kpi"><div class="kpi-label">Avg. score</div><div class="kpi-value" id="pfScore">—</div></div>
+            <div class="kpi"><div class="kpi-label">Grade</div><div class="kpi-value" id="pfGrade">—</div></div>
+        </div>
+        <div class="flex-between mt-2" style="padding:6px 0">
+            <span class="muted">Engines installed on host</span><span class="mono" id="pfTools">—</span></div>
+    </div>
+</div>
+{% endblock %}

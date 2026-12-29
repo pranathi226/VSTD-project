@@ -106,7 +106,7 @@ body::before {
     position: fixed;
     inset: 0;
     pointer-events: none;
-    z-index: 0;
+    z-index: -1;
     background:
         radial-gradient(1100px 620px at 12% -8%, rgba(184, 201, 181, 0.40) 0%, transparent 62%),
         radial-gradient(900px 520px at 96% 4%, rgba(200, 121, 96, 0.10) 0%, transparent 58%),
@@ -118,7 +118,7 @@ body::after {
     position: fixed;
     inset: 0;
     pointer-events: none;
-    z-index: 1;
+    z-index: -1;
     opacity: 0.35;
     mix-blend-mode: multiply;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
@@ -366,7 +366,9 @@ a:hover { color: var(--terracotta-600); }
 
 .main-content {
     position: relative;
-    z-index: 2;
+    /* No z-index here: a stacking context would trap Bootstrap modals/backdrops
+       (which are appended to <body>) below the modal backdrop. Keep it auto so
+       the modal layer can sit above the backdrop. */
     margin-left: var(--sidebar-w);
     width: calc(100% - var(--sidebar-w));
     min-height: 100vh;

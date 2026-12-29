@@ -17,9 +17,12 @@ class NormalizedFinding(BaseModel):
     mitre_technique_id: Optional[str] = None
     mitre_technique_name: Optional[str] = None
     cve_id: Optional[str] = None
+    cwe_id: Optional[str] = None
     cvss_score: Optional[float] = None
+    affected_endpoint: Optional[str] = None
     evidence: Dict[str, Any] = Field(default_factory=dict)
     remediation: Optional[str] = None
+    references: List[str] = Field(default_factory=list)
 
 
 class ScannerOutput(BaseModel):

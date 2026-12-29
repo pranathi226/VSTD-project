@@ -1,0 +1,43 @@
+{# Section navigation shared by every URL Scanner page. #}
+<nav class="sec-subnav reveal" aria-label="URL Scanner sections">
+    <div class="sec-subnav-group">
+        <a class="sec-subnav-item {% if request.path == '/security/dashboard' %}active{% endif %}" href="/security/dashboard">
+            <i class="bi bi-speedometer2"></i> Dashboard
+        </a>
+        <a class="sec-subnav-item {% if request.path == '/security/new-scan' %}active{% endif %}" href="/security/new-scan">
+            <i class="bi bi-plus-square"></i> New scan
+        </a>
+    </div>
+    <span class="sec-subnav-rule" aria-hidden="true"></span>
+    <div class="sec-subnav-group">
+        <a class="sec-subnav-item {% if request.path == '/security/urls' %}active{% endif %}" href="/security/urls">
+            <i class="bi bi-link-45deg"></i> URLs
+        </a>
+        <a class="sec-subnav-item {% if request.path == '/security/history' or request.path.startswith('/security/scans') %}active{% endif %}" href="/security/history">
+            <i class="bi bi-clock-history"></i> History
+        </a>
+        <a class="sec-subnav-item {% if request.path == '/security/reports' %}active{% endif %}" href="/security/reports">
+            <i class="bi bi-file-earmark-arrow-down"></i> Reports
+        </a>
+    </div>
+    <span class="sec-subnav-rule" aria-hidden="true"></span>
+    <div class="sec-subnav-group">
+        <a class="sec-subnav-item {% if request.path == '/security/vulnerabilities' %}active{% endif %}" href="/security/vulnerabilities">
+            <i class="bi bi-bug"></i> Vulnerabilities
+        </a>
+        <a class="sec-subnav-item {% if request.path == '/security/tools' %}active{% endif %}" href="/security/tools">
+            <i class="bi bi-cpu"></i> Engines
+        </a>
+    </div>
+    <span class="sec-subnav-rule" aria-hidden="true"></span>
+    <div class="sec-subnav-group">
+        <a class="sec-subnav-item {% if request.path == '/security/profile' %}active{% endif %}" href="/security/profile">
+            <i class="bi bi-person-gear"></i> Profile
+        </a>
+        {% if user and user.role and user.role.value == 'admin' %}
+        <a class="sec-subnav-item {% if request.path == '/security/admin' %}active{% endif %}" href="/security/admin">
+            <i class="bi bi-shield-check"></i> Admin
+        </a>
+        {% endif %}
+    </div>
+</nav>

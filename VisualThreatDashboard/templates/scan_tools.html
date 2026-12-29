@@ -81,24 +81,104 @@ Select a target host and scanner module to execute a security scan.
         </section>
     </div>
 </div>
+
+<section class="soc-card reveal mt-4">
+    <div class="soc-card-header flex-wrap gap-3">
+        <span><i class="bi bi-shield-check me-2"></i>Authorized network scanning</span>
+        <div class="d-flex align-items-center gap-2 ms-auto">
+            <span id="netScanWorkerState" class="chip">Loading…</span>
+            <button class="btn btn-sm btn-info" id="netScanRunBtn"><i class="bi bi-play-fill me-1"></i>Run authorized scan</button>
+        </div>
+    </div>
+    <div class="soc-card-body">
+        <div class="page-hero-meta mb-4">
+            <div class="m-item"><span class="m-key">Mode</span><span class="m-val" id="netScanMode">—</span></div>
+            <div class="m-item"><span class="m-key">Authorized scope</span><span class="m-val" id="netScanScope">—</span></div>
+            <div class="m-item"><span class="m-key">Last run</span><span class="m-val" id="netScanLastRun">—</span></div>
+            <div class="m-item"><span class="m-key">Next run</span><span class="m-val" id="netScanNextRun">—</span></div>
+            <div class="m-item"><span class="m-key">AI model</span><span class="m-val" id="netScanAiModel">—</span></div>
+            <div class="m-item"><span class="m-key">Devices discovered</span><span class="m-val" id="netScanDeviceCount">—</span></div>
+        </div>
+
+        <div id="netScanSummaryWrap" class="mb-4 d-none">
+            <h6 class="panel-subhead"><i class="bi bi-stars"></i> AI risk assessment (Gemini)</h6>
+            <p class="text-secondary fs-8 mb-2" id="netScanSummary"></p>
+            <div id="netScanPriorities" class="d-flex flex-column gap-2"></div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <h6 class="panel-subhead"><i class="bi bi-hdd-network"></i> Discovered devices</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead>
+                            <tr><th>Device</th><th>Hostname</th><th>MAC</th><th>Risk</th><th>Ports</th></tr>
+                        </thead>
+                        <tbody id="netScanDevicesBody">
+                            <tr><td colspan="5"><div class="state-block"><span class="spinner-border spinner-border-sm" role="status"></span><span>Scanning the local network…</span></div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <h6 class="panel-subhead"><i class="bi bi-bug"></i> Network findings (prioritised)</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead>
+                            <tr><th>Finding</th><th>Severity</th><th>Risk</th></tr>
+                        </thead>
+                        <tbody id="netScanFindingsBody">
+                            <tr><td colspan="3"><div class="state-block"><span class="spinner-border spinner-border-sm" role="status"></span><span>Loading findings…</span></div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="form-text mt-3">
+            <i class="bi bi-info-circle me-1"></i>Scans only the operator-authorized targets in <span class="mono">NETWORK_SCAN_TARGET_ALLOWLIST</span>; the connected network is never swept automatically.
+            New findings are catalogued in <a href="/vulnerabilities" class="text-forest">Vulnerability &amp; Finding Prioritization</a>.
+        </div>
+    </div>
+</section>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
+var scanStreamTimer = null;
+
 function setTarget(val) {
     document.getElementById('targetInput').value = val;
+}
+
+function scanOut() { return document.getElementById('scanOutput'); }
+function scanBadge() { return document.getElementById('scanStatusBadge'); }
+
+function setScanBadge(text, cls) {
+    var b = scanBadge();
+    b.className = cls;
+    b.innerText = text;
+}
+
+function appendScan(text) {
+    var el = scanOut();
+    el.innerText += text;
+    el.scrollTop = el.scrollHeight;
 }
 
 document.getElementById('scanForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     const target = document.getElementById('targetInput').value.trim();
     const tool = document.getElementById('toolSelect').value;
-    const output = document.getElementById('scanOutput');
-    const badge = document.getElementById('scanStatusBadge');
 
-    badge.className = 'badge-severity badge-medium';
-    badge.innerText = 'Scanning';
-    output.innerText = `[+] Initiating ${tool.toUpperCase()} scan against target [${target}]...\n`;
+    if (!target) {
+        showToast('Enter a target host or IP address.', 'warning');
+        return;
+    }
+    if (scanStreamTimer) { clearTimeout(scanStreamTimer); scanStreamTimer = null; }
+
+    scanOut().innerText = '';
+    setScanBadge('Scanning', 'badge-severity badge-medium');
+    appendScan(`[vstd] Requesting ${tool.toUpperCase()} assessment of ${target} ...\n`);
 
     try {
         const resp = await fetch('/api/v1/scans', {
@@ -108,60 +188,231 @@ document.getElementById('scanForm').addEventListener('submit', async function(e)
         });
         const data = await resp.json();
 
-        if (resp.ok) {
-            output.innerText += `[+] Scan job #${data.id} queued successfully. Polling results...\n`;
-            setTimeout(() => pollScan(data.id), 2000);
-        } else {
-            badge.className = 'badge-severity badge-critical';
-            badge.innerText = 'Error';
-            output.innerText += `[-] Scan Failed: ${data.detail || 'Target rejected or invalid'}\n`;
+        if (!resp.ok) {
+            setScanBadge('Error', 'badge-severity badge-critical');
+            appendScan(`[-] Rejected: ${data.detail || 'target rejected or invalid'}\n`);
+            showToast(data.detail || 'Scan rejected.', 'danger');
+            return;
         }
-    } catch(err) {
-        badge.className = 'badge-severity badge-critical';
-        badge.innerText = 'Error';
-        output.innerText += `[-] Network Error: ${err.message}\n`;
+
+        appendScan(`[vstd] Job #${data.id} queued. Streaming output ...\n\n`);
+        pollScanLog(data.id, 0);
+    } catch (err) {
+        setScanBadge('Error', 'badge-severity badge-critical');
+        appendScan(`[-] Network error: ${err.message}\n`);
+        showToast('Could not reach the scan service.', 'danger');
     }
 });
 
-async function pollScan(jobId) {
-    const output = document.getElementById('scanOutput');
-    const badge = document.getElementById('scanStatusBadge');
-
+async function pollScanLog(jobId, offset) {
     try {
-        const resp = await fetch(`/api/v1/scans/${jobId}`);
+        const resp = await fetch(`/api/v1/scans/${jobId}/log?offset=${offset}`);
         const data = await resp.json();
 
-        if (data.status === 'completed') {
-            badge.className = 'badge-severity badge-low';
-            badge.innerText = 'Completed';
-            output.innerText += `\n[+] Scan Job #${jobId} Completed! Fetching results...\n`;
-            try {
-                const resResp = await fetch(`/api/v1/scans/${jobId}/results`);
-                if (resResp.ok) {
-                    const resData = await resResp.json();
-                    output.innerText += `--------------------------------------------------\n`;
-                    output.innerText += `Risk Level: ${resData.risk_level} | Threat Score: ${resData.threat_score}/100 | Duration: ${resData.duration_seconds.toFixed(2)}s\n`;
-                    output.innerText += `--------------------------------------------------\n`;
-                    output.innerText += `${resData.raw_output || 'No raw output returned.'}\n`;
-                    showToast(`Scan #${jobId} completed (${resData.risk_level} risk).`, "success");
-                } else {
-                    output.innerText += `[+] Scan completed, but detailed results are unavailable.\n`;
-                }
-            } catch (resErr) {
-                output.innerText += `[!] Could not fetch scan result details: ${resErr.message}\n`;
-            }
-        } else if (data.status === 'failed') {
-            badge.className = 'badge-severity badge-critical';
-            badge.innerText = 'Failed';
-            output.innerText += `[-] Scan Failed: ${data.error_message}\n`;
-        } else {
-            output.innerText += `.`;
-            setTimeout(() => pollScan(jobId), 2000);
-        }
-    } catch(e) {
-        badge.className = 'chip';
-        badge.innerText = 'Error';
+        if (data.chunk) { appendScan(data.chunk); }
+        offset = data.offset;
+
+        if (data.done) { await finishScan(jobId); return; }
+
+        setScanBadge(data.status === 'running' ? 'Scanning' : 'Queued',
+            data.status === 'running' ? 'badge-severity badge-medium' : 'chip');
+        scanStreamTimer = setTimeout(function() { pollScanLog(jobId, offset); }, 900);
+    } catch (err) {
+        setScanBadge('Error', 'badge-severity badge-critical');
+        appendScan(`[-] Stream error: ${err.message}\n`);
     }
 }
+
+async function finishScan(jobId) {
+    try {
+        const resp = await fetch(`/api/v1/scans/${jobId}`);
+        const job = await resp.json();
+
+        if (job.status === 'completed') {
+            setScanBadge('Completed', 'badge-severity badge-low');
+            const rr = await fetch(`/api/v1/scans/${jobId}/results`);
+            if (rr.ok) {
+                const r = await rr.json();
+                appendScan(`\n=== SUMMARY ===\n`);
+                appendScan(`Risk level : ${r.risk_level}\n`);
+                appendScan(`Threat score: ${r.threat_score}/100\n`);
+                appendScan(`Duration    : ${(r.duration_seconds || 0).toFixed(2)}s\n`);
+                showToast(`Scan #${jobId} completed (${r.risk_level} risk).`, 'success');
+            } else {
+                appendScan(`\n[!] Scan completed, but detailed results are unavailable.\n`);
+            }
+        } else if (job.status === 'failed') {
+            setScanBadge('Failed', 'badge-severity badge-critical');
+            appendScan(`\n[-] Scan failed: ${job.error_message || 'unknown error'}\n`);
+            showToast(`Scan #${jobId} failed.`, 'danger');
+        } else if (job.status === 'cancelled') {
+            setScanBadge('Cancelled', 'chip');
+            appendScan(`\n[-] Scan cancelled.\n`);
+        }
+    } catch (err) {
+        setScanBadge('Error', 'badge-severity badge-critical');
+        appendScan(`[-] Could not finalize scan: ${err.message}\n`);
+    }
+}
+
+// ── Authorized network scanning panel ──
+var netScanTimer = null;
+
+function sevBadge(sev) {
+    var s = (sev || '').toLowerCase();
+    if (s === 'critical') return '<span class="badge-severity badge-critical">Critical</span>';
+    if (s === 'high') return '<span class="badge-severity badge-high">High</span>';
+    if (s === 'medium') return '<span class="badge-severity badge-medium">Medium</span>';
+    if (s === 'low') return '<span class="badge-severity badge-low">Low</span>';
+    return '<span class="chip">Informational</span>';
+}
+
+function fmtTime(v) {
+    if (!v) return '—';
+    try { return new Date(v).toLocaleString(); } catch (e) { return '—'; }
+}
+
+function renderNetScanStatus(st, lastRun) {
+    var state = document.getElementById('netScanWorkerState');
+    var scope = st.authorized_targets || [];
+    if (st.enabled) {
+        state.className = st.running ? 'badge-severity badge-medium' : 'badge-severity badge-low';
+        state.innerText = st.running ? 'Scan running' : 'Authorized · ready';
+    } else if (st.scope_configured) {
+        state.className = 'chip';
+        state.innerText = 'Manual only';
+    } else {
+        state.className = 'chip';
+        state.innerText = 'No authorized scope';
+    }
+
+    document.getElementById('netScanMode').innerText =
+        st.enabled ? 'Scheduled (authorized scope)'
+                   : (st.scope_configured ? 'Manual (on demand)' : 'Unconfigured');
+    document.getElementById('netScanScope').innerText = scope.length ? scope.join(', ') : 'None configured';
+    document.getElementById('netScanLastRun').innerText = fmtTime(st.last_run_at);
+    document.getElementById('netScanNextRun').innerText = fmtTime(st.next_run_at);
+    document.getElementById('netScanAiModel').innerText =
+        st.gemini_configured ? (st.ai_model || 'configured') : 'not configured';
+    document.getElementById('netScanDeviceCount').innerText =
+        lastRun ? `${lastRun.hosts_discovered} host / ${lastRun.services_found} services` : '—';
+}
+
+function renderNetScanSummary(run) {
+    var wrap = document.getElementById('netScanSummaryWrap');
+    if (!run || !run.ai_summary) { wrap.classList.add('d-none'); return; }
+    wrap.classList.remove('d-none');
+    document.getElementById('netScanSummary').innerText = run.ai_summary;
+
+    var pri = run.ai_prioritization || [];
+    document.getElementById('netScanPriorities').innerHTML = pri.slice(0, 6).map(function(p) {
+        return `<div class="d-flex gap-2 align-items-start">
+            <span class="chip mono">${p.priority || '—'}</span>
+            <div>
+                <div class="fw-semibold fs-8">${p.title || ''} ${sevBadge(p.severity)}</div>
+                <div class="text-secondary fs-9">${p.rationale || ''}</div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function renderNetScanDevices(devices) {
+    var body = document.getElementById('netScanDevicesBody');
+    if (!devices.length) {
+        body.innerHTML = '<tr><td colspan="5"><div class="empty-state"><div class="e-title">No devices discovered yet</div><div class="e-desc">Run an authorized scan to populate this list.</div></div></td></tr>';
+        return;
+    }
+    body.innerHTML = devices.map(function(d) {
+        var risk = (d.risk_score || 0).toFixed(0);
+        return `<tr>
+            <td class="mono fw-semibold">${d.ip_address}</td>
+            <td class="fs-8">${d.hostname || '—'}</td>
+            <td class="mono fs-9">${d.mac_address || '—'}</td>
+            <td><span class="mono fw-semibold text-forest">${risk}</span></td>
+            <td class="fs-8">${d.open_ports}</td>
+        </tr>`;
+    }).join('');
+}
+
+function renderNetScanFindings(findings) {
+    var body = document.getElementById('netScanFindingsBody');
+    if (!findings.length) {
+        body.innerHTML = '<tr><td colspan="3"><div class="empty-state"><div class="e-title">No network findings</div><div class="e-desc">No exposed services were detected on the local network.</div></div></td></tr>';
+        return;
+    }
+    body.innerHTML = findings.map(function(f) {
+        return `<tr>
+            <td class="fs-8"><a href="/vulnerabilities" class="text-forest">${f.title}</a></td>
+            <td>${sevBadge(f.severity)}</td>
+            <td><span class="mono fw-semibold text-forest">${(f.risk_score || 0).toFixed(0)}</span></td>
+        </tr>`;
+    }).join('');
+}
+
+async function loadNetScan() {
+    try {
+        const [stResp, runsResp, devResp, findResp] = await Promise.all([
+            fetch('/api/v1/network-scans/status'),
+            fetch('/api/v1/network-scans/runs?limit=1'),
+            fetch('/api/v1/network-scans/devices'),
+            fetch('/api/v1/network-scans/findings')
+        ]);
+        if (!stResp.ok || !runsResp.ok || !devResp.ok || !findResp.ok) {
+            throw new Error('backend response error');
+        }
+        const status = await stResp.json();
+        const runs = await runsResp.json();
+        const devices = await devResp.json();
+        const findings = await findResp.json();
+        const lastRun = runs.length ? runs[0] : null;
+
+        renderNetScanStatus(status, lastRun);
+        renderNetScanSummary(lastRun);
+        renderNetScanDevices(devices);
+        renderNetScanFindings(findings);
+    } catch (e) {
+        console.error('NetScan panel error', e);
+        document.getElementById('netScanWorkerState').className = 'chip';
+        document.getElementById('netScanWorkerState').innerText = 'Unavailable';
+    }
+}
+
+document.getElementById('netScanRunBtn').addEventListener('click', async function() {
+    if (!window.confirm('Confirm you are authorized to scan the configured target scope. This action is audit-logged.')) {
+        return;
+    }
+    var btn = this;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Scanning…';
+    try {
+        const resp = await fetch('/api/v1/network-scans/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ acknowledge_authorization: true })
+        });
+        if (resp.status === 409) {
+            const d = await resp.json().catch(function() { return {}; });
+            showToast(d.detail || 'A scan cycle is already running or scanning is disabled.', 'warning');
+        } else if (resp.status === 400) {
+            showToast('Authorization acknowledgement is required.', 'warning');
+        } else if (!resp.ok) {
+            showToast('Could not start the network scan.', 'danger');
+        } else {
+            const data = await resp.json();
+            showToast(`Network scan #${data.run_id} completed.`, 'success');
+        }
+        await loadNetScan();
+    } catch (e) {
+        showToast('Network scan request failed.', 'danger');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Run authorized scan';
+    }
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadNetScan();
+    netScanTimer = setInterval(loadNetScan, 30000);
+});
 </script>
 {% endblock %}

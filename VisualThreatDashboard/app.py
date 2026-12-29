@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import httpx
 
 from flask import (
-    Flask, render_template, jsonify, request, session, redirect, url_for
+    Flask, render_template, jsonify, request, session, redirect, url_for, Response
 )
 from flask_cors import CORS
 from flask_socketio import SocketIO, emit
@@ -31,6 +31,10 @@ from backend.auth import (
 )
 from backend.threat_intel import ingest_all
 from backend.utils import log_audit_event
+
+# Base URL of the internal FastAPI backend. Overridable so the frontend can
+# reach the backend by its Compose service name (e.g. http://backend:8000).
+BACKEND_API_URL = os.getenv("BACKEND_API_URL", "http://127.0.0.1:8000").rstrip("/")
 
 app = Flask(
     __name__,
@@ -265,6 +269,159 @@ def placeholder_modules():
     return render_template("dashboard.html", user=current_user)
 
 
+# ── URL Security Scanner console ──
+#
+# These pages are thin shells; all data is fetched client-side from the
+# FastAPI scanner API through the authenticated BFF proxy below.
+
+@app.route("/security")
+@login_required
+def security_index():
+    return redirect(url_for("security_dashboard"))
+
+
+@app.route("/security/dashboard")
+@login_required
+def security_dashboard():
+    return render_template("security/dashboard.html", user=current_user)
+
+
+@app.route("/security/new-scan")
+@login_required
+def security_new_scan():
+    return render_template("security/new_scan.html", user=current_user)
+
+
+@app.route("/security/scans/<int:scan_id>/progress")
+@login_required
+def security_scan_progress(scan_id):
+    return render_template("security/progress.html", user=current_user, scan_id=scan_id)
+
+
+@app.route("/security/scans/<int:scan_id>")
+@login_required
+def security_scan_report(scan_id):
+    return render_template("security/report.html", user=current_user, scan_id=scan_id)
+
+
+@app.route("/security/urls")
+@login_required
+def security_urls():
+    return render_template("security/urls.html", user=current_user)
+
+
+@app.route("/security/history")
+@login_required
+def security_history():
+    return render_template("security/history.html", user=current_user)
+
+
+@app.route("/security/vulnerabilities")
+@login_required
+def security_vulnerabilities():
+    return render_template("security/vulnerabilities.html", user=current_user)
+
+
+@app.route("/security/tools")
+@login_required
+def security_tools():
+    return render_template("security/tools.html", user=current_user)
+
+
+@app.route("/security/reports")
+@login_required
+def security_reports():
+    return render_template("security/reports.html", user=current_user)
+
+
+@app.route("/security/profile")
+@login_required
+def security_profile():
+    return render_template("security/profile.html", user=current_user)
+
+
+@app.route("/security/admin")
+@login_required
+def security_admin():
+    if current_user.role != UserRole.ADMIN:
+        return redirect(url_for("security_dashboard"))
+    db = SessionLocal()
+    try:
+        user_count = db.query(User).count()
+    finally:
+        db.close()
+    return render_template("security/admin.html", user=current_user, user_count=user_count)
+
+
+# ── Binary-safe download bridge (reports + CSV) ──
+#
+# The generic JSON proxy cannot carry binary bodies, so these routes stream the
+# artifact from the backend while keeping the response a browser download.
+
+_REPORT_MEDIA = {
+    "json": "application/json",
+    "html": "text/html",
+    "pdf": "application/pdf",
+}
+
+
+def _bff_token() -> str:
+    """Mint a short-lived token representing the signed-in Flask session user."""
+    return create_access_token(
+        {"user_id": current_user.id, "email": current_user.email, "role": current_user.role.value},
+        expires_delta=timedelta(minutes=5),
+    )
+
+
+@app.route("/security/download/scan/<int:scan_id>/<fmt>")
+@login_required
+def security_download_report(scan_id, fmt):
+    """Stream a generated PDF/JSON/HTML report as a file download."""
+    fmt = fmt.lower()
+    if fmt not in _REPORT_MEDIA:
+        return jsonify({"detail": "Unsupported report format."}), 400
+    url = f"{BACKEND_API_URL}/api/v1/url-scans/{scan_id}/report/{fmt}"
+    try:
+        with httpx.Client(timeout=60.0) as client:
+            resp = client.get(url, headers={"Authorization": f"Bearer {_bff_token()}"})
+    except Exception as exc:
+        return jsonify({"detail": f"Report proxy error: {exc}"}), 502
+
+    if resp.status_code != 200:
+        return Response(resp.content, status=resp.status_code,
+                        content_type=resp.headers.get("content-type", "application/json"))
+
+    return Response(
+        resp.content,
+        status=200,
+        content_type=_REPORT_MEDIA[fmt],
+        headers={"Content-Disposition": f'attachment; filename="vstd_scan_{scan_id}.{fmt}"'},
+    )
+
+
+@app.route("/security/download/inventory.csv")
+@login_required
+def security_download_inventory_csv():
+    """Stream the URL inventory CSV export as a file download."""
+    url = f"{BACKEND_API_URL}/api/v1/url-inventory/export"
+    try:
+        with httpx.Client(timeout=60.0) as client:
+            resp = client.get(url, headers={"Authorization": f"Bearer {_bff_token()}"})
+    except Exception as exc:
+        return jsonify({"detail": f"Export proxy error: {exc}"}), 502
+
+    if resp.status_code != 200:
+        return Response(resp.content, status=resp.status_code,
+                        content_type=resp.headers.get("content-type", "application/json"))
+
+    return Response(
+        resp.content,
+        status=200,
+        content_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="vstd_url_inventory.csv"'},
+    )
+
+
 # ── BFF API Proxy ──
 @app.route("/api/v1/<path:path>", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 @login_required
@@ -277,7 +434,7 @@ def api_proxy(path):
     # Create short-lived token for internal API communication (5 mins)
     access_token = create_access_token(token_data, expires_delta=timedelta(minutes=5))
     
-    backend_url = f"http://127.0.0.1:8000/api/v1/{path}"
+    backend_url = f"{BACKEND_API_URL}/api/v1/{path}"
     headers = {
         "Authorization": f"Bearer {access_token}",
         "Content-Type": request.headers.get("Content-Type", "application/json")

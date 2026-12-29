@@ -17,6 +17,17 @@ from .threat_intel import (
 from .incident import IncidentCreate, IncidentUpdate, IncidentOut
 from .audit import AuditLogOut, DetectionRuleOut
 from .api_key import APIKeyCreate, APIKeyOut, ToolOut
+from .url_scan import (
+    URLScanRequest,
+    ScannedURLOut,
+    ScannedURLRow,
+    URLScanOut,
+    ScanToolResultOut,
+    ScanVulnerabilityOut,
+    GeneratedReportOut,
+    ScanSubmitResponse,
+    DashboardSummary,
+)
 
 __all__ = [
     "APIResponse",
@@ -52,4 +63,13 @@ __all__ = [
     "APIKeyCreate",
     "APIKeyOut",
     "ToolOut",
+    "URLScanRequest",
+    "ScannedURLOut",
+    "ScannedURLRow",
+    "URLScanOut",
+    "ScanToolResultOut",
+    "ScanVulnerabilityOut",
+    "GeneratedReportOut",
+    "ScanSubmitResponse",
+    "DashboardSummary",
 ]

@@ -1,0 +1,29 @@
+{% extends "security/base.html" %}
+{% set active = 'tools' %}
+{% block title %}Tool Execution Status{% endblock %}
+{% block page_key %}tools{% endblock %}
+{% block crumb %}URL Security Scanner{% endblock %}
+{% block heading %}Tool Execution Status{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <div class="kpi"><div class="kpi-label">Engines installed</div><div class="kpi-value" id="toolsInstalled">—</div>
+        <div class="kpi-sub">reported live from the host</div></div>
+    <div class="card" style="box-shadow:none">
+        <div class="card-title">Availability is real</div>
+        <p class="muted mt-1">An engine that is not installed, times out or crashes is recorded with an
+            <em>unavailable</em> / <em>failed</em> status and contributes no findings — results are never fabricated.</p>
+    </div>
+</div>
+
+<div class="card mt-2">
+    <div class="card-title mb-2">Engine catalogue</div>
+    <div class="table-wrap">
+        <table class="tbl">
+            <thead><tr><th>Engine</th><th>Description</th><th>Class</th><th>Auth</th><th>Availability</th><th>Version</th>
+                <th>Completed</th><th>Failed</th><th>Unavailable</th></tr></thead>
+            <tbody id="toolsBody"><tr><td colspan="9" class="tbl-empty">Loading…</td></tr></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

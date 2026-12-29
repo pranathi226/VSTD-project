@@ -115,6 +115,110 @@ class BaseConfig:
 
     # ── External APIs ──
     VIRUSTOTAL_API_KEY: str = os.getenv("VIRUSTOTAL_API_KEY", "")
+    GOOGLE_SAFE_BROWSING_API_KEY: str = os.getenv("GOOGLE_SAFE_BROWSING_API_KEY", "")
+    URLHAUS_API_URL: str = os.getenv("URLHAUS_API_URL", "https://urlhaus-api.abuse.ch/v1")
+    ABUSEIPDB_API_KEY: str = os.getenv("ABUSEIPDB_API_KEY", "")
+    # Per-request timeout for reputation / threat-intelligence API calls.
+    REPUTATION_API_TIMEOUT_SECONDS: float = float(
+        os.getenv("REPUTATION_API_TIMEOUT_SECONDS", "15")
+    )
+
+    # ── URL Security Scanner ──
+    # Directory (relative to project root unless absolute) holding large raw
+    # tool outputs and generated reports. Only references are stored in the DB.
+    ARTIFACT_DIR: str = os.getenv("ARTIFACT_DIR", "instance/artifacts")
+    # Maximum number of scans executed concurrently by the worker pool.
+    URL_SCAN_MAX_CONCURRENT: int = int(os.getenv("URL_SCAN_MAX_CONCURRENT", "4"))
+    # Wall-clock timeout applied to individual external scanning tools.
+    URL_SCAN_TOOL_TIMEOUT_SECONDS: int = int(
+        os.getenv("URL_SCAN_TOOL_TIMEOUT_SECONDS", os.getenv("SCAN_TIMEOUT_SECONDS", "300"))
+    )
+    # Active (intrusive) scanning is disabled unless explicitly enabled AND the
+    # request carries an authorization acknowledgement.
+    ALLOW_ACTIVE_SCANNING: bool = (
+        os.getenv("ALLOW_ACTIVE_SCANNING", "false").lower() == "true"
+    )
+    # Optional allowlist of domains permitted for ACTIVE scanning (empty = any
+    # authorized host is allowed). Comma-separated, e.g. "example.com,test.org".
+    ACTIVE_SCAN_ALLOWLIST: list[str] = [
+        d.strip().lower()
+        for d in os.getenv("ACTIVE_SCAN_ALLOWLIST", "").split(",")
+        if d.strip()
+    ]
+    # Object-storage backend for artifacts: "local" (default) or "s3".
+    STORAGE_BACKEND: str = os.getenv("STORAGE_BACKEND", "local")
+    # Retention for auto-generated reports/tool artifacts, in days (0 = keep).
+    RETENTION_REPORTS_DAYS: int = int(os.getenv("RETENTION_REPORTS_DAYS", "0"))
+
+    # ── AI-Assisted Risk Assessment (Google Gemini) ──
+    # When a key is configured, detected findings are enriched with an
+    # AI-generated prioritisation, rationale and remediation narrative. If the
+    # key is missing or the API is unreachable the platform degrades gracefully
+    # to a deterministic heuristic assessment — AI output is never fabricated.
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+    GEMINI_API_URL: str = os.getenv(
+        "GEMINI_API_URL", "https://generativelanguage.googleapis.com/v1beta"
+    )
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest")
+    AI_ASSESSMENT_ENABLED: bool = (
+        os.getenv("AI_ASSESSMENT_ENABLED", "true").lower() == "true"
+    )
+    AI_ASSESSMENT_TIMEOUT_SECONDS: float = float(
+        os.getenv("AI_ASSESSMENT_TIMEOUT_SECONDS", "30")
+    )
+    # Maximum number of findings submitted to the model in a single assessment.
+    AI_ASSESSMENT_MAX_FINDINGS: int = int(
+        os.getenv("AI_ASSESSMENT_MAX_FINDINGS", "40")
+    )
+
+    # ── Authorized Network Scanning ──
+    # Active network scanning is OFF by default and may only ever probe targets
+    # an operator has explicitly authorized via NETWORK_SCAN_TARGET_ALLOWLIST.
+    # The host's ambient/connected network is never discovered or swept on its
+    # own, and every manual scan requires an explicit authorization
+    # acknowledgement (see the /network-scans/run API).
+    NETWORK_SCAN_ENABLED: bool = (
+        os.getenv("NETWORK_SCAN_ENABLED", "false").lower() == "true"
+    )
+    # Authoritative scan scope: comma-separated PRIVATE CIDRs/hosts the operator
+    # has confirmed they are authorized to test, e.g. "10.0.0.0/24,192.168.1.10".
+    # Empty (the default) means nothing is scannable. Non-private or invalid
+    # entries are rejected when the scope is resolved.
+    NETWORK_SCAN_TARGET_ALLOWLIST: list[str] = [
+        c.strip()
+        for c in os.getenv("NETWORK_SCAN_TARGET_ALLOWLIST", "").split(",")
+        if c.strip()
+    ]
+    # Seconds between authorized scan cycles (only runs when explicitly enabled
+    # AND a target allowlist is configured).
+    NETWORK_SCAN_INTERVAL_SECONDS: int = int(
+        os.getenv("NETWORK_SCAN_INTERVAL_SECONDS", "900")
+    )
+    # Run one scan cycle at startup (only when explicitly enabled AND a target
+    # allowlist is configured). Defaults off so nothing scans unattended.
+    NETWORK_SCAN_SYNC_ON_START: bool = (
+        os.getenv("NETWORK_SCAN_SYNC_ON_START", "false").lower() == "true"
+    )
+    # Upper bound on hosts probed per cycle, to keep a cycle bounded in time.
+    NETWORK_SCAN_MAX_HOSTS: int = int(os.getenv("NETWORK_SCAN_MAX_HOSTS", "256"))
+    # Per-host TCP connect timeout (seconds) used by the discovery sweep.
+    NETWORK_SCAN_DISCOVERY_TIMEOUT_SECONDS: float = float(
+        os.getenv("NETWORK_SCAN_DISCOVERY_TIMEOUT_SECONDS", "0.6")
+    )
+    # Per-port banner/connect timeout (seconds) used by the service probe.
+    NETWORK_SCAN_PORT_TIMEOUT_SECONDS: float = float(
+        os.getenv("NETWORK_SCAN_PORT_TIMEOUT_SECONDS", "1.5")
+    )
+    # Comma-separated TCP ports probed on every authorized host.
+    NETWORK_SCAN_PORTS: list[int] = [
+        int(p.strip())
+        for p in os.getenv(
+            "NETWORK_SCAN_PORTS",
+            "21,22,23,25,53,80,110,135,139,143,443,445,1433,1521,3306,3389,"
+            "5432,5900,6379,8080,8443,9200,27017",
+        ).split(",")
+        if p.strip().isdigit()
+    ]
 
     # ── Live Threat Intelligence Feed ──
     # Continuously pulls verified public threat-intelligence sources.

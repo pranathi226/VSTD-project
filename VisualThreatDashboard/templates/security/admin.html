@@ -1,0 +1,38 @@
+{% extends "security/base.html" %}
+{% set active = 'admin' %}
+{% block title %}Administration{% endblock %}
+{% block page_key %}admin{% endblock %}
+{% block crumb %}URL Security Scanner{% endblock %}
+{% block heading %}Administration{% endblock %}
+
+{% block content %}
+<div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Registered users</div><div class="kpi-value" id="adUsers">—</div></div>
+    <div class="kpi"><div class="kpi-label">URLs (all users)</div><div class="kpi-value" id="adUrls">—</div></div>
+    <div class="kpi"><div class="kpi-label">Total scans</div><div class="kpi-value" id="adScans">—</div></div>
+    <div class="kpi kpi-medium"><div class="kpi-label">Running / queued</div><div class="kpi-value" id="adRunning">—</div></div>
+    <div class="kpi kpi-critical"><div class="kpi-label">Failed scans</div><div class="kpi-value" id="adFailed">—</div></div>
+</div>
+
+<div class="grid-2 mt-2">
+    <div class="card">
+        <div class="card-head"><div class="card-title">Engine availability</div></div>
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Engine</th><th>Class</th><th>Availability</th><th>Version</th></tr></thead>
+                <tbody id="adToolsBody"><tr><td colspan="4" class="tbl-empty">Loading…</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-head"><div class="card-title">Governance</div></div>
+        <p class="muted">Active scanning is disabled by default and constrained by an allowlist. Enable it only for
+            targets you are contractually authorised to test.</p>
+        <a class="btn mt-1" href="/audit"><i class="bi bi-journal-text"></i> View audit log</a>
+        <a class="btn mt-1" href="/settings"><i class="bi bi-sliders2"></i> Platform settings</a>
+        <a class="btn mt-1" href="/security/tools"><i class="bi bi-cpu"></i> Tool status</a>
+    </div>
+</div>
+
+<script>window.SEC_PAGE = window.SEC_PAGE || {}; window.SEC_PAGE.userCount = {{ user_count }};</script>
+{% endblock %}

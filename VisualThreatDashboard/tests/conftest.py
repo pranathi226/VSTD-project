@@ -2,11 +2,18 @@
 Pytest configuration and test fixtures.
 """
 
+import os
 import sys
 from pathlib import Path
 
 # Add project root to sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+# Run the suite under the dedicated testing profile (in-memory DB, background
+# workers disabled). Set before importing the backend so ``backend.config``
+# resolves TestingConfig; like CI, this keeps tests isolated from the live
+# network and database.
+os.environ.setdefault("VSTD_ENV", "testing")
 
 import pytest
 from fastapi.testclient import TestClient

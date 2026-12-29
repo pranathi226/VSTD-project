@@ -4,11 +4,13 @@ Scans router — POST /scans, GET /scans, GET /scans/{id}, GET /scans/{id}/resul
 
 import ipaddress
 import socket
+from pathlib import Path
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..database import get_db, SessionLocal
 from ..models import (
     ScanJob, ScanResult, User, Asset, Service, Finding, SecurityEvent, APIKey,
@@ -261,6 +263,28 @@ def _persist_scan_intelligence(
         db.commit()
 
 
+def _scan_log_path(job_id: int) -> Path:
+    """Filesystem path of the live console log for a scan job."""
+    base = Path(settings.ARTIFACT_DIR)
+    if not base.is_absolute():
+        base = settings.PROJECT_ROOT / base
+    return base / "scans" / str(job_id) / "run.log"
+
+
+def _scan_log(job_id: int, text: str) -> None:
+    """Append a line to the running console log (streamed live to the UI).
+
+    Logging must never break a scan, so all failures are swallowed.
+    """
+    try:
+        path = _scan_log_path(job_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(text if text.endswith("\n") else text + "\n")
+    except Exception:
+        pass
+
+
 async def _execute_scan_job(job_id: int, target: str, tool: str, options: Optional[Dict[str, Any]] = None):
     """Execute scan in background worker task."""
     db = SessionLocal()
@@ -273,6 +297,9 @@ async def _execute_scan_job(job_id: int, target: str, tool: str, options: Option
         job.status = "running"
         job.started_at = datetime.now(timezone.utc)
         db.commit()
+
+        _scan_log(job_id, f"=== VSTD scan #{job_id} — {tool} @ {target} ===")
+        _scan_log(job_id, f"[vstd] Target '{target}' validated against SSRF policy.")
 
         scan_options = dict(options or {})
         if tool.lower() == "virustotal" and "api_key" not in scan_options:
@@ -288,10 +315,15 @@ async def _execute_scan_job(job_id: int, target: str, tool: str, options: Option
                 except Exception:
                     pass
 
+        _scan_log(job_id, f"[vstd] Loading engine '{tool}' and executing scan ...")
         start_t = datetime.now(timezone.utc)
         result_dict = await dispatch_scan(tool, target, scan_options)
         end_t = datetime.now(timezone.utc)
         duration = (end_t - start_t).total_seconds()
+
+        raw = (result_dict.get("raw_output") or "").rstrip()
+        if raw:
+            _scan_log(job_id, raw)
 
         # Save result
         scan_res = ScanResult(
@@ -312,6 +344,13 @@ async def _execute_scan_job(job_id: int, target: str, tool: str, options: Option
         job.completed_at = end_t
         db.commit()
 
+        finding_count = len(result_dict.get("findings") or [])
+        _scan_log(
+            job_id,
+            f"[vstd] {finding_count} finding(s) · risk={scan_res.risk_level} "
+            f"({scan_res.threat_score}/100) · completed in {duration:.2f}s.",
+        )
+
         log_audit_event(
             db,
             "SCAN_COMPLETED",
@@ -328,6 +367,7 @@ async def _execute_scan_job(job_id: int, target: str, tool: str, options: Option
             job.error_message = str(e)
             job.completed_at = datetime.now(timezone.utc)
             db.commit()
+        _scan_log(job_id, f"[vstd] FAILED: {e}")
     finally:
         db.close()
 
@@ -422,6 +462,39 @@ def get_scan_job_results(
     if not result:
         raise HTTPException(status_code=404, detail="Scan results not yet available")
     return result
+
+
+@router.get("/{job_id}/log")
+def stream_scan_job_log(
+    job_id: int,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_viewer),
+):
+    """Return the console log produced so far, from character ``offset`` onward.
+
+    Client polls this with the returned ``offset`` to stream live scan output.
+    """
+    job = db.query(ScanJob).filter(ScanJob.id == job_id, ScanJob.user_id == current_user.id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Scan job not found")
+
+    text = ""
+    path = _scan_log_path(job_id)
+    try:
+        if path.exists():
+            text = path.read_text(encoding="utf-8", errors="replace")
+    except Exception:
+        text = ""
+
+    offset = max(0, offset)
+    return {
+        "job_id": job_id,
+        "status": job.status,
+        "chunk": text[offset:],
+        "offset": len(text),
+        "done": job.status in ("completed", "failed", "cancelled"),
+    }
 
 
 @router.post("/{job_id}/cancel", status_code=200)

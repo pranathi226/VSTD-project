@@ -1,0 +1,42 @@
+{% extends "security/base.html" %}
+{% set active = 'history' %}
+{% block title %}Live Scan Progress{% endblock %}
+{% block page_key %}progress{% endblock %}
+{% block crumb %}URL Security Scanner{% endblock %}
+{% block heading %}Live Scan Progress{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-head">
+        <div><div class="card-title">Scan #{{ scan_id }}</div>
+            <div class="card-sub">Status: <span id="progStatus" class="mono">—</span> · type <span id="progType" class="mono">—</span></div></div>
+        <span class="live-badge"><span class="pulse-dot"></span> Monitoring</span>
+    </div>
+
+    <div class="progress mb-2"><div class="progress-bar" id="progBar"></div></div>
+
+    <div class="stat-inline mt-2">
+        <div><div class="si-label">Planned</div><div class="si-val" id="progPlanned">—</div></div>
+        <div><div class="si-label">Executed</div><div class="si-val" id="progExecuted">—</div></div>
+        <div><div class="si-label">Failed</div><div class="si-val" id="progFailed">—</div></div>
+        <div><div class="si-label">Unavailable</div><div class="si-val" id="progUnavailable">—</div></div>
+        <div><div class="si-label">Findings</div><div class="si-val" id="progFindings">—</div></div>
+        <div><div class="si-label">Risk</div><div class="si-val" id="progRisk">—</div></div>
+        <div><div class="si-label">Grade</div><div class="si-val" id="progGrade">—</div></div>
+    </div>
+
+    <p class="muted mt-2" id="progError"></p>
+
+    <div class="flex mt-2">
+        <button class="btn btn-danger" id="cancelBtn"><i class="bi bi-x-circle"></i> Cancel scan</button>
+        <div class="spacer"></div>
+    </div>
+
+    <div id="progActions" style="display:none" class="mt-2">
+        <a class="btn btn-primary" href="/security/scans/{{ scan_id }}"><i class="bi bi-file-earmark-text"></i> View full report</a>
+        <button class="btn" data-dl="{{ scan_id }}" data-fmt="pdf"><i class="bi bi-file-earmark-pdf"></i> Download PDF</button>
+    </div>
+</div>
+
+<script>window.SEC_PAGE = window.SEC_PAGE || {}; window.SEC_PAGE.scanId = {{ scan_id }};</script>
+{% endblock %}

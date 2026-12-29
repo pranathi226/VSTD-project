@@ -11,6 +11,7 @@ from .port_scanner import PortScanner
 from .web_scanner import WebScanner
 from .host_scanner import HostScanner
 from .threat_intel_scanner import ThreatIntelScanner
+from .network_discovery import NetworkDiscoveryScanner
 
 
 class ScannerRegistry:
@@ -23,6 +24,7 @@ class ScannerRegistry:
         self.register(WebScanner)
         self.register(HostScanner)
         self.register(ThreatIntelScanner)
+        self.register(NetworkDiscoveryScanner)
         # Aliases
         self._scanners["custom"] = PortScanner
         self._scanners["zap"] = WebScanner

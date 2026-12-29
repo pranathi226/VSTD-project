@@ -30,7 +30,7 @@
     {% block extra_head %}{% endblock %}
 </head>
 
-<body>
+<body{% block body_attrs %}{% endblock %}>
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
     <!-- ── Navigation rail ── -->
@@ -71,6 +71,9 @@
                 </a>
                 <a class="nav-link-item {% if request.path == '/scan-tools' %}active{% endif %}" href="/scan-tools">
                     <i class="bi bi-radar"></i> Scanner Console <span class="nav-index">06</span>
+                </a>
+                <a class="nav-link-item {% if request.path.startswith('/security') %}active{% endif %}" href="/security/dashboard">
+                    <i class="bi bi-shield-check"></i> URL Scanner <span class="nav-index">09</span>
                 </a>
             </nav>
 

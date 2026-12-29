@@ -1,0 +1,55 @@
+{% extends "security/base.html" %}
+{% set active = 'dashboard' %}
+{% block title %}Security Dashboard{% endblock %}
+{% block page_key %}dashboard{% endblock %}
+{% block crumb %}URL Security Scanner{% endblock %}
+{% block heading %}Security Dashboard{% endblock %}
+
+{% block content %}
+<div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">URLs scanned</div><div class="kpi-value" id="kpiUrls">—</div><div class="kpi-sub">unique targets</div></div>
+    <div class="kpi"><div class="kpi-label">Total scans</div><div class="kpi-value" id="kpiScans">—</div><div class="kpi-sub">all history records</div></div>
+    <div class="kpi"><div class="kpi-label">Avg. security score</div><div class="kpi-value" id="kpiScore">—</div><div class="kpi-sub">0–100 (lower is better)</div></div>
+    <div class="kpi kpi-critical"><div class="kpi-label">Critical</div><div class="kpi-value" id="kpiCritical">—</div><div class="kpi-sub">findings</div></div>
+    <div class="kpi kpi-high"><div class="kpi-label">High</div><div class="kpi-value" id="kpiHigh">—</div><div class="kpi-sub">findings</div></div>
+    <div class="kpi kpi-medium"><div class="kpi-label">Medium</div><div class="kpi-value" id="kpiMedium">—</div><div class="kpi-sub">findings</div></div>
+    <div class="kpi kpi-low"><div class="kpi-label">Low</div><div class="kpi-value" id="kpiLow">—</div><div class="kpi-sub">findings</div></div>
+</div>
+
+<div class="grid-2 mt-2">
+    <div class="card">
+        <div class="card-head"><div><div class="card-title">Vulnerability distribution</div><div class="card-sub">by severity</div></div></div>
+        <div class="chart-box"><canvas id="chartSeverity"></canvas></div>
+    </div>
+    <div class="card">
+        <div class="card-head"><div><div class="card-title">Scan status</div><div class="card-sub">current queue state</div></div></div>
+        <div class="chart-box"><canvas id="chartStatus"></canvas></div>
+    </div>
+</div>
+
+<div class="grid-2 mt-2">
+    <div class="card">
+        <div class="card-head"><div class="card-title">Recent scanning activity</div><a class="btn btn-sm" href="/security/history">View all</a></div>
+        <ul class="timeline" id="activityList"><li class="muted">Loading…</li></ul>
+    </div>
+    <div class="card">
+        <div class="card-head"><div class="card-title">Most vulnerable domains</div></div>
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Domain</th><th>Risk</th><th>Grade</th><th>Scans</th></tr></thead>
+                <tbody id="domainsBody"><tr><td colspan="4" class="tbl-empty">Loading…</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-2">
+    <div class="card-head"><div class="card-title">Latest security reports</div><a class="btn btn-sm" href="/security/reports">All reports</a></div>
+    <div class="table-wrap">
+        <table class="tbl">
+            <thead><tr><th>Scan</th><th>Format</th><th>Size</th><th>Generated</th><th>Action</th></tr></thead>
+            <tbody id="reportsList"><tr><td colspan="5" class="tbl-empty">Loading…</td></tr></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

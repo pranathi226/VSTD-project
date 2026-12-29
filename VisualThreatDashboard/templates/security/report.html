@@ -1,0 +1,61 @@
+{% extends "security/base.html" %}
+{% set active = 'history' %}
+{% block title %}Security Report{% endblock %}
+{% block page_key %}report{% endblock %}
+{% block crumb %}URL Security Scanner{% endblock %}
+{% block heading %}Security Assessment Report{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-head">
+        <div>
+            <div class="card-title" id="rTitle">…</div>
+            <div class="card-sub" id="rMeta">Loading…</div>
+        </div>
+        <div class="flex">
+            <button class="btn" data-dl="{{ scan_id }}" data-fmt="pdf"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+            <button class="btn" data-dl="{{ scan_id }}" data-fmt="json"><i class="bi bi-filetype-json"></i> JSON</button>
+            <button class="btn" data-dl="{{ scan_id }}" data-fmt="html"><i class="bi bi-filetype-html"></i> HTML</button>
+        </div>
+    </div>
+
+    <div class="grid-3 mt-1">
+        <div><div class="kpi-label">Security grade</div><div class="mt-1" id="rGrade">—</div></div>
+        <div><div class="kpi-label">Overall risk score</div><div class="kpi-value" id="rScore">—</div></div>
+        <div><div class="kpi-label">Total findings</div><div class="kpi-value" id="rTotal">—</div></div>
+    </div>
+
+    <div class="grid-2 mt-2">
+        <div>
+            <div class="card-title mb-2">Target</div>
+            <div id="rInfo"></div>
+        </div>
+        <div>
+            <div class="card-title mb-2">Severity distribution</div>
+            <div id="rDist"></div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-2">
+    <div class="card-title mb-2">Tool execution summary</div>
+    <div class="table-wrap">
+        <table class="tbl">
+            <thead><tr><th>Tool</th><th>Version</th><th>Status</th><th>Time</th><th>Error</th></tr></thead>
+            <tbody id="rToolsBody"><tr><td colspan="5" class="tbl-empty">Loading…</td></tr></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card mt-2">
+    <div class="card-title">Findings &amp; evidence</div>
+    <div id="rVulns" class="mt-2"><p class="muted">Loading…</p></div>
+</div>
+
+<div class="card mt-2">
+    <div class="card-title">Scan limitations &amp; scope</div>
+    <p class="muted mt-1" id="rScope">—</p>
+</div>
+
+<script>window.SEC_PAGE = window.SEC_PAGE || {}; window.SEC_PAGE.scanId = {{ scan_id }};</script>
+{% endblock %}

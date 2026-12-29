@@ -1,0 +1,72 @@
+{% extends "security/base.html" %}
+{% set active = 'urls' %}
+{% block title %}URL Management{% endblock %}
+{% block page_key %}urls{% endblock %}
+{% block crumb %}URL Security Scanner{% endblock %}
+{% block heading %}URL Management{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="flex-between wrap">
+        <div class="filters">
+            <div class="field"><label>Search</label><input class="input" id="urlSearch" placeholder="URL or domain…"></div>
+            <div class="field"><label>Risk</label>
+                <select class="input" id="urlRisk">
+                    <option value="">All</option>
+                    <option value="critical">Critical</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                </select></div>
+            <div class="field"><label>Status</label>
+                <select class="input" id="urlStatus">
+                    <option value="">All</option>
+                    <option value="queued">Queued</option>
+                    <option value="running">Running</option>
+                    <option value="completed">Completed</option>
+                    <option value="completed_with_errors">Completed with errors</option>
+                    <option value="failed">Failed</option>
+                    <option value="cancelled">Cancelled</option>
+                </select></div>
+            <div class="field"><label>Sort</label>
+                <select class="input" id="urlSort">
+                    <option value="last_scanned:desc">Last scanned ↓</option>
+                    <option value="last_scanned:asc">Last scanned ↑</option>
+                    <option value="risk_score:desc">Risk ↓</option>
+                    <option value="risk_score:asc">Risk ↑</option>
+                    <option value="domain:asc">Domain A–Z</option>
+                    <option value="domain:desc">Domain Z–A</option>
+                </select></div>
+        </div>
+        <div class="flex">
+            <a class="btn" href="/security/download/inventory.csv"><i class="bi bi-filetype-csv"></i> Export CSV</a>
+            <a class="btn btn-primary" href="/security/new-scan"><i class="bi bi-plus-square"></i> New scan</a>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-2">
+    <div class="table-wrap">
+        <table class="tbl">
+            <thead><tr>
+                <th>URL</th><th>Domain</th><th>IP</th><th>Last scanned</th><th>Scans</th>
+                <th>Crit</th><th>High</th><th>Med</th><th>Risk</th><th>Status</th><th>Grade</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="urlsBody"><tr><td colspan="12" class="tbl-empty">Loading…</td></tr></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card mt-2" id="detailPanel" style="display:none">
+    <div class="card-head"><div><div class="card-title" id="detailTitle">Scan history</div>
+        <div class="card-sub">Complete, immutable history for this URL</div></div></div>
+    <div class="table-wrap">
+        <table class="tbl">
+            <thead><tr><th>Scan</th><th>Status</th><th>Type</th><th>Findings</th><th>Risk</th><th>Grade</th><th>When</th><th>Reports</th></tr></thead>
+            <tbody id="historyBody"><tr><td colspan="8" class="tbl-empty">—</td></tr></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="mt-2" id="comparePanel" style="display:none"></div>
+{% endblock %}
